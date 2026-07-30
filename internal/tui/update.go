@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"sort"
+
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
@@ -41,6 +43,10 @@ func (m *Model) handleScanDone(msg scanDoneMsg) (tea.Model, tea.Cmd) {
 	m.result = msg.result
 	if m.result != nil {
 		m.items = m.result.Attachments
+		// Sort by file size descending (largest first)
+		sort.Slice(m.items, func(i, j int) bool {
+			return m.items[i].Size > m.items[j].Size
+		})
 	}
 
 	return m, nil
