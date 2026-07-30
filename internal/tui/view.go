@@ -2,10 +2,13 @@ package tui
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
+	"github.com/sakuya/mac-message-attachments-cleanup/internal/scanner"
 )
 
 // Styles
@@ -114,6 +117,12 @@ func (m *Model) viewMain() string {
 			s.WriteString("\n")
 			s.WriteString(statusStyle.Render("⚠ " + m.result.Error.Error()))
 		}
+
+		// Show the relative path of the selected attachment at the bottom
+		if len(m.items) > 0 && m.cursor < len(m.items) {
+			s.WriteString("\n")
+			s.WriteString(statusStyle.Render(m.selectedSuffixPath()))
+		}
 	} else {
 		s.WriteString(statusStyle.Render("No attachments found."))
 	}
@@ -205,12 +214,25 @@ func (m *Model) viewHelp() string {
 	s.WriteString("Key Bindings:\n\n")
 	s.WriteString("  ↑/k      Move up\n")
 	s.WriteString("  ↓/j      Move down\n")
+	s.WriteString("  o        Open containing folder in Finder\n")
 	s.WriteString("  ?        Toggle help\n")
 	s.WriteString("  q        Quit\n")
 	s.WriteString("\n")
 	s.WriteString(statusStyle.Render("Press any key to dismiss"))
 
 	return s.String()
+}
+
+// selectedSuffixPath returns the path suffix relative to ~/Library/Messages/Attachments/
+// e.g. "32/02/0B5807A1-4A98-4054-B488-E9B54C9FBF3C/something.png"
+func (m *Model) selectedSuffixPath() string {
+	att := m.items[m.cursor]
+	base := scanner.DefaultAttachmentsDir()
+	rel, err := filepath.Rel(base, att.Path)
+	if err != nil {
+		return att.Path
+	}
+	return "~/Library/Messages/Attachments/" + rel
 }
 
 // formatBytes converts bytes to a human-readable string (e.g. "12.3 MB")

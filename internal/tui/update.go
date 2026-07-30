@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"os/exec"
+	"path/filepath"
 	"sort"
 
 	"charm.land/bubbles/v2/key"
@@ -85,16 +87,35 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 		return m, nil
+	case key.Matches(msg, DefaultKeyMap.Open):
+		return m, m.openInFinder()
 	}
 
 	return m, nil
 }
 
+// openInFinder reveals the currently selected attachment's containing folder in Finder
+func (m *Model) openInFinder() tea.Cmd {
+	if len(m.items) == 0 || m.cursor >= len(m.items) {
+		return nil
+	}
+	att := m.items[m.cursor]
+	if !att.ExistsOnDisk {
+		return nil
+	}
+	dir := filepath.Dir(att.Path)
+	return func() tea.Msg {
+		// "open" on macOS opens the folder in Finder
+		_ = exec.Command("open", dir).Run()
+		return nil
+	}
+}
+
 // visibleRows returns how many list rows fit in the terminal,
 // accounting for header/footer chrome.
 func (m *Model) visibleRows() int {
-	// Reserve lines: title(1) + blank(1) + stats(1) + blank(1) + header(1) + blank(1) + footer(2)
-	const chrome = 8
+	// Reserve: title(1) + blank(1) + stats(1) + blank(1) + header(1) + list... + scroll(1) + blank(1) + path(1) + blank(1) + footer(1)
+	const chrome = 10
 	rows := m.height - chrome
 	if rows < 1 {
 		rows = 1
