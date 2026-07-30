@@ -1,6 +1,9 @@
 package tui
 
 import (
+	"sort"
+	"time"
+
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
@@ -16,8 +19,25 @@ const (
 	ViewHelp
 )
 
+// AgeFilter represents a minimum-age threshold for filtering attachments
+type AgeFilter struct {
+	Label    string        // Display label (e.g. "1 year")
+	Duration time.Duration // Attachments older than this are shown
+}
+
+// Available age filters, cycled with 'f'
+var ageFilters = []AgeFilter{
+	{Label: "none", Duration: 0},
+	{Label: "30 days", Duration: 30 * 24 * time.Hour},
+	{Label: "90 days", Duration: 90 * 24 * time.Hour},
+	{Label: "6 months", Duration: 182 * 24 * time.Hour},
+	{Label: "1 year", Duration: 365 * 24 * time.Hour},
+	{Label: "2 years", Duration: 2 * 365 * 24 * time.Hour},
+	{Label: "3 years", Duration: 3 * 365 * 24 * time.Hour},
+}
+
 type Model struct {
-	view View
+	view   View
 	width  int
 	height int
 
@@ -34,10 +54,14 @@ type Model struct {
 
 	// Scan results
 	result    *scanner.ScanResult  // The full scan result
-	items     []scanner.Attachment // Attachments to display (convenience reference)
+	allItems  []scanner.Attachment // All attachments (unfiltered, sorted by size)
+	items     []scanner.Attachment // Currently displayed (filtered) attachments
 	cursor    int                  // Currently highlighted item in the list
 	scrollOff int                  // Scroll offset for the list viewport
 	scanErr   error                // Fatal scan error (e.g. directory missing)
+
+	// Age filter
+	ageFilterIdx int               // Index into ageFilters slice (0 = no filter)
 }
 
 func NewModel() *Model {
@@ -74,4 +98,44 @@ func (m *Model) startScan() tea.Cmd {
 		result, err := sc.Scan()
 		return scanDoneMsg{result: result, err: err}
 	}
+}
+
+// applyFilter rebuilds m.items from m.allItems using the current age filter
+func (m *Model) applyFilter() {
+	f := ageFilters[m.ageFilterIdx]
+
+	if f.Duration == 0 {
+		// No filter — show everything
+		m.items = m.allItems
+	} else {
+		cutoff := time.Now().Add(-f.Duration)
+		filtered := make([]scanner.Attachment, 0, len(m.allItems))
+		for _, att := range m.allItems {
+			// Use message date if available, otherwise use file mod time
+			t := att.MessageDate
+			if t.IsZero() {
+				t = att.ModTime
+			}
+			// Include if the attachment is older than the cutoff
+			if !t.IsZero() && t.Before(cutoff) {
+				filtered = append(filtered, att)
+			}
+		}
+		m.items = filtered
+	}
+
+	// Reset cursor/scroll to stay in bounds
+	if m.cursor >= len(m.items) {
+		m.cursor = max(0, len(m.items)-1)
+	}
+	if m.scrollOff > m.cursor {
+		m.scrollOff = m.cursor
+	}
+}
+
+// sortItems sorts allItems by size descending
+func (m *Model) sortItems() {
+	sort.Slice(m.allItems, func(i, j int) bool {
+		return m.allItems[i].Size > m.allItems[j].Size
+	})
 }

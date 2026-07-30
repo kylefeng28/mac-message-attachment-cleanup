@@ -4,27 +4,27 @@ import "charm.land/bubbles/v2/key"
 
 // KeyMap defines the key bindings for the main view
 type KeyMap struct {
-	Up   key.Binding
-	Down key.Binding
-	Open key.Binding
-	Quit key.Binding
-	Help key.Binding
+	Up     key.Binding
+	Down   key.Binding
+	Open   key.Binding
+	Filter key.Binding
+	Quit   key.Binding
+	Help   key.Binding
 }
 
 // ShortHelp returns the short help keybindings (shown in footer)
 func (k KeyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.Up, k.Down, k.Open, k.Quit, k.Help}
+	return []key.Binding{k.Up, k.Down, k.Filter, k.Open, k.Quit, k.Help}
 }
 
 // FullHelp returns the full set of keybindings for the help overlay
 func (k KeyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		{k.Up, k.Down, k.Open},
-		{k.Quit, k.Help},
+		{k.Filter, k.Quit, k.Help},
 	}
 }
 
-// DefaultKeyMap returns the default key bindings
 var DefaultKeyMap = KeyMap{
 	Up: key.NewBinding(
 		key.WithKeys("up", "k"),
@@ -37,6 +37,10 @@ var DefaultKeyMap = KeyMap{
 	Open: key.NewBinding(
 		key.WithKeys("o"),
 		key.WithHelp("o", "open in Finder"),
+	),
+	Filter: key.NewBinding(
+		key.WithKeys("f"),
+		key.WithHelp("f", "cycle age filter"),
 	),
 	Quit: key.NewBinding(
 		key.WithKeys("q", "ctrl+c"),

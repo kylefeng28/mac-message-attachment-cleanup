@@ -3,7 +3,6 @@ package tui
 import (
 	"os/exec"
 	"path/filepath"
-	"sort"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/spinner"
@@ -44,11 +43,9 @@ func (m *Model) handleScanDone(msg scanDoneMsg) (tea.Model, tea.Cmd) {
 
 	m.result = msg.result
 	if m.result != nil {
-		m.items = m.result.Attachments
-		// Sort by file size descending (largest first)
-		sort.Slice(m.items, func(i, j int) bool {
-			return m.items[i].Size > m.items[j].Size
-		})
+		m.allItems = m.result.Attachments
+		m.sortItems()
+		m.applyFilter()
 	}
 
 	return m, nil
@@ -89,6 +86,11 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case key.Matches(msg, DefaultKeyMap.Open):
 		return m, m.openInFinder()
+	case key.Matches(msg, DefaultKeyMap.Filter):
+		// Cycle to next age filter
+		m.ageFilterIdx = (m.ageFilterIdx + 1) % len(ageFilters)
+		m.applyFilter()
+		return m, nil
 	}
 
 	return m, nil

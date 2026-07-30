@@ -137,12 +137,20 @@ func (m *Model) viewMain() string {
 // viewStats renders the scan summary line
 func (m *Model) viewStats() string {
 	r := m.result
-	return statusStyle.Render(fmt.Sprintf(
+	filterLabel := ageFilters[m.ageFilterIdx].Label
+
+	stats := fmt.Sprintf(
 		"Found %d files on disk (%s) • %d referenced in chat.db",
 		r.TotalCount,
 		formatBytes(r.TotalSize),
 		r.DBCount,
-	))
+	)
+
+	if filterLabel != "none" {
+		stats += fmt.Sprintf(" • filter: older than %s (%d shown)", filterLabel, len(m.items))
+	}
+
+	return statusStyle.Render(stats)
 }
 
 // viewListHeader renders the column header for the attachment list
@@ -214,6 +222,7 @@ func (m *Model) viewHelp() string {
 	s.WriteString("Key Bindings:\n\n")
 	s.WriteString("  ↑/k      Move up\n")
 	s.WriteString("  ↓/j      Move down\n")
+	s.WriteString("  f        Cycle age filter (none → 30d → 90d → 6mo → 1y → 2y → 3y)\n")
 	s.WriteString("  o        Open containing folder in Finder\n")
 	s.WriteString("  ?        Toggle help\n")
 	s.WriteString("  q        Quit\n")
