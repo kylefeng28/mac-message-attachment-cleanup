@@ -5,6 +5,8 @@ import (
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
+	"github.com/sakuya/mac-message-attachments-cleanup/internal/scanner"
 )
 
 type View int
@@ -27,9 +29,15 @@ type Model struct {
 	help     help.Model
 	showHelp bool
 
-	// Placeholder for future attachment data
-	// items []Attachment
-	cursor int
+	// Scanner instance
+	scanner *scanner.Scanner
+
+	// Scan results
+	result    *scanner.ScanResult  // The full scan result
+	items     []scanner.Attachment // Attachments to display (convenience reference)
+	cursor    int                  // Currently highlighted item in the list
+	scrollOff int                  // Scroll offset for the list viewport
+	scanErr   error                // Fatal scan error (e.g. directory missing)
 }
 
 func NewModel() *Model {
@@ -43,11 +51,27 @@ func NewModel() *Model {
 		scanning: true,
 		spinner:  s,
 		help:     help.New(),
+		scanner:  scanner.New("", ""), // Use default macOS paths
 		cursor:   0,
 	}
 }
 
-// Init initializes the model; starts the spinner tick
+// Init initializes the model; starts the spinner and kicks off the scan
 func (m *Model) Init() tea.Cmd {
-	return m.spinner.Tick
+	return tea.Batch(m.spinner.Tick, m.startScan())
+}
+
+// scanDoneMsg is sent when the background scan completes
+type scanDoneMsg struct {
+	result *scanner.ScanResult
+	err    error
+}
+
+// startScan returns a Cmd that runs the scanner in the background
+func (m *Model) startScan() tea.Cmd {
+	sc := m.scanner
+	return func() tea.Msg {
+		result, err := sc.Scan()
+		return scanDoneMsg{result: result, err: err}
+	}
 }

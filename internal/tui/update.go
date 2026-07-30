@@ -23,7 +23,26 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 		return m, nil
+	case scanDoneMsg:
+		return m.handleScanDone(msg)
 	}
+	return m, nil
+}
+
+// handleScanDone processes the result of the background scan
+func (m *Model) handleScanDone(msg scanDoneMsg) (tea.Model, tea.Cmd) {
+	m.scanning = false
+
+	if msg.err != nil {
+		m.scanErr = msg.err
+		return m, nil
+	}
+
+	m.result = msg.result
+	if m.result != nil {
+		m.items = m.result.Attachments
+	}
+
 	return m, nil
 }
 
@@ -44,13 +63,35 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(msg, DefaultKeyMap.Up):
 		if m.cursor > 0 {
 			m.cursor--
+			// Scroll up if cursor moves above visible area
+			if m.cursor < m.scrollOff {
+				m.scrollOff = m.cursor
+			}
 		}
 		return m, nil
 	case key.Matches(msg, DefaultKeyMap.Down):
-		// Placeholder: no items yet, so cursor doesn't advance
-		// Will be bounded by len(m.items)-1 once items are populated
+		if len(m.items) > 0 && m.cursor < len(m.items)-1 {
+			m.cursor++
+			// Scroll down if cursor moves below visible area
+			visibleRows := m.visibleRows()
+			if m.cursor >= m.scrollOff+visibleRows {
+				m.scrollOff = m.cursor - visibleRows + 1
+			}
+		}
 		return m, nil
 	}
 
 	return m, nil
+}
+
+// visibleRows returns how many list rows fit in the terminal,
+// accounting for header/footer chrome.
+func (m *Model) visibleRows() int {
+	// Reserve lines: title(1) + blank(1) + stats(1) + blank(1) + header(1) + blank(1) + footer(2)
+	const chrome = 8
+	rows := m.height - chrome
+	if rows < 1 {
+		rows = 1
+	}
+	return rows
 }

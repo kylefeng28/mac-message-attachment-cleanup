@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -19,6 +20,25 @@ var (
 	helpStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("241")).
 			MarginTop(1)
+
+	// Style for the currently selected item
+	selectedStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("170")).
+			Bold(true)
+
+	// Style for items not on disk (referenced in DB but file missing)
+	missingStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("241")).
+			Strikethrough(true)
+
+	// Style for the column header
+	headerStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("63")).
+			Bold(true)
+
+	// Error style
+	errorStyle = lipgloss.NewStyle().
+		Foreground(lipgloss.Color("196"))
 )
 
 func (m *Model) View() tea.View {
@@ -38,45 +58,179 @@ func (m *Model) View() tea.View {
 	return tea.View{Content: content}
 }
 
-// Primary screen: shows scan status and attachment list
+// viewMain renders the primary screen
 func (m *Model) viewMain() string {
-	var s string
+	var s strings.Builder
 
 	// Title
-	s += titleStyle.Render("macOS Messages Attachments Cleanup")
-	s += "\n\n"
+	s.WriteString(titleStyle.Render("macOS Messages Attachments Cleanup"))
+	s.WriteString("\n\n")
 
 	if m.scanning {
-		// Show scanning placeholder with spinner
-		s += fmt.Sprintf("%s Scanning for attachments...", m.spinner.View())
-		s += "\n\n"
-		s += statusStyle.Render("This will scan ~/Library/Messages/Attachments")
+		// Show scanning state with spinner
+		s.WriteString(fmt.Sprintf("%s Scanning for attachments...", m.spinner.View()))
+		s.WriteString("\n\n")
+		s.WriteString(statusStyle.Render("Reading ~/Library/Messages/Attachments and chat.db"))
+	} else if m.scanErr != nil {
+		// Show fatal scan error
+		s.WriteString(errorStyle.Render("Error: " + m.scanErr.Error()))
+		s.WriteString("\n\n")
+		s.WriteString(statusStyle.Render("Ensure Full Disk Access is granted in System Settings > Privacy & Security."))
+	} else if m.result != nil {
+		// Show scan summary stats
+		s.WriteString(m.viewStats())
+		s.WriteString("\n\n")
+
+		if len(m.items) == 0 {
+			s.WriteString(statusStyle.Render("No media attachments found."))
+		} else {
+			// Column header
+			s.WriteString(m.viewListHeader())
+			s.WriteString("\n")
+
+			// Render visible rows
+			visibleRows := m.visibleRows()
+			end := m.scrollOff + visibleRows
+			if end > len(m.items) {
+				end = len(m.items)
+			}
+
+			for i := m.scrollOff; i < end; i++ {
+				s.WriteString(m.viewRow(i))
+				s.WriteString("\n")
+			}
+
+			// Show scroll indicator if there are more items
+			if len(m.items) > visibleRows {
+				s.WriteString(statusStyle.Render(
+					fmt.Sprintf("  showing %d–%d of %d", m.scrollOff+1, end, len(m.items)),
+				))
+				s.WriteString("\n")
+			}
+		}
+
+		// Show non-fatal DB error if present
+		if m.result.Error != nil {
+			s.WriteString("\n")
+			s.WriteString(statusStyle.Render("⚠ " + m.result.Error.Error()))
+		}
 	} else {
-		// Placeholder for when scanning is complete
-		s += statusStyle.Render("No attachments found.")
+		s.WriteString(statusStyle.Render("No attachments found."))
 	}
 
 	// Footer with help keybindings
-	s += "\n\n"
-	s += helpStyle.Render(m.help.View(DefaultKeyMap))
+	s.WriteString("\n\n")
+	s.WriteString(helpStyle.Render(m.help.View(DefaultKeyMap)))
 
-	return s
+	return s.String()
 }
 
-// Help screen
+// viewStats renders the scan summary line
+func (m *Model) viewStats() string {
+	r := m.result
+	return statusStyle.Render(fmt.Sprintf(
+		"Found %d files on disk (%s) • %d referenced in chat.db",
+		r.TotalCount,
+		formatBytes(r.TotalSize),
+		r.DBCount,
+	))
+}
+
+// viewListHeader renders the column header for the attachment list
+func (m *Model) viewListHeader() string {
+	return headerStyle.Render(
+		fmt.Sprintf("  %-30s %8s  %-20s  %s", "Filename", "Size", "Contact", "Date"),
+	)
+}
+
+// viewRow renders a single attachment row
+func (m *Model) viewRow(index int) string {
+	att := m.items[index]
+
+	// Cursor indicator
+	cursor := "  "
+	if index == m.cursor {
+		cursor = "> "
+	}
+
+	// Truncate filename to 28 chars for display
+	name := att.Filename
+	if len(name) > 28 {
+		name = name[:25] + "..."
+	}
+
+	// Format size
+	sizeStr := "—"
+	if att.ExistsOnDisk {
+		sizeStr = formatBytes(att.Size)
+	}
+
+	// Format contact (truncate to 18 chars)
+	contact := att.ChatIdentifier
+	if contact == "" {
+		contact = "unknown"
+	}
+	if len(contact) > 18 {
+		contact = contact[:15] + "..."
+	}
+
+	// Format date
+	dateStr := ""
+	if !att.MessageDate.IsZero() {
+		dateStr = att.MessageDate.Format("2006-01-02")
+	}
+
+	line := fmt.Sprintf("%s%-30s %8s  %-20s  %s", cursor, name, sizeStr, contact, dateStr)
+
+	// Apply style based on state
+	switch {
+	case index == m.cursor && !att.ExistsOnDisk:
+		return selectedStyle.Render(line) // selected + missing: bold it (strikethrough conflicts)
+	case index == m.cursor:
+		return selectedStyle.Render(line)
+	case !att.ExistsOnDisk:
+		return missingStyle.Render(line)
+	default:
+		return line
+	}
+}
+
+// viewHelp renders the full help screen
 func (m *Model) viewHelp() string {
-	s := titleStyle.Render("Help")
-	s += "\n\n"
+	var s strings.Builder
 
-	s += "Key Bindings:\n\n"
-	s += "  ↑/k      Move up\n"
-	s += "  ↓/j      Move down\n"
-	s += "  ?        Toggle help\n"
-	s += "  q        Quit\n"
-	s += "\n"
-	s += statusStyle.Render("Press any key to dismiss")
+	s.WriteString(titleStyle.Render("Help"))
+	s.WriteString("\n\n")
 
-	return s
+	s.WriteString("Key Bindings:\n\n")
+	s.WriteString("  ↑/k      Move up\n")
+	s.WriteString("  ↓/j      Move down\n")
+	s.WriteString("  ?        Toggle help\n")
+	s.WriteString("  q        Quit\n")
+	s.WriteString("\n")
+	s.WriteString(statusStyle.Render("Press any key to dismiss"))
+
+	return s.String()
+}
+
+// formatBytes converts bytes to a human-readable string (e.g. "12.3 MB")
+func formatBytes(b int64) string {
+	const (
+		kb = 1024
+		mb = 1024 * kb
+		gb = 1024 * mb
+	)
+
+	switch {
+	case b >= gb:
+		return fmt.Sprintf("%.1f GB", float64(b)/float64(gb))
+	case b >= mb:
+		return fmt.Sprintf("%.1f MB", float64(b)/float64(mb))
+	case b >= kb:
+		return fmt.Sprintf("%.1f KB", float64(b)/float64(kb))
+	default:
+		return fmt.Sprintf("%d B", b)
+	}
 }
 
 // Ensure Model satisfies tea.Model interface at compile time
