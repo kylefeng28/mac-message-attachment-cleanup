@@ -34,7 +34,7 @@ func directITerm() bool {
 }
 
 func (m *Model) currentPane() pane {
-	if !m.previewEnabled || m.showHelp || len(m.items) == 0 || m.width < 60 || m.height < 16 {
+	if m.trash.busy || len(m.trash.review) > 0 || !m.previewEnabled || m.showHelp || len(m.items) == 0 || m.width < 60 || m.height < 16 {
 		return pane{}
 	}
 	left := min(80, max(32, m.width*55/100))

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"os"
 	"slices"
 	"sort"
 	"time"
@@ -40,6 +41,7 @@ var ageFilters = []AgeFilter{
 }
 
 type Model struct {
+	trash          trashState
 	prefetch       prefetchState
 	frames         *frameCache
 	previewEnabled bool
@@ -82,6 +84,7 @@ func NewModel() *Model {
 	s.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
 
 	return &Model{
+		trash:          trashState{selected: make(map[string]os.FileInfo), move: moveToTrash},
 		frames:         newFrameCache(),
 		previewEnabled: directITerm(),
 		view:           ViewMain,

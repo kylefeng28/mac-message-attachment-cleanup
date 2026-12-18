@@ -70,7 +70,19 @@ func (s *Store) Add(path string) error {
 	if !utf8.ValidString(path) {
 		return errors.New("keep: path is not valid UTF-8")
 	}
-	// Serialize read-modify-write across simultaneous app sessions.
+	return s.withLatest(func() error { return s.saveAdded(path) })
+}
+
+// WithLockedPaths prevents other app sessions changing protection while
+// the caller checks and moves a batch. The callback must not reenter Store.
+func (s *Store) WithLockedPaths(fn func(func(string) bool) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.withLatest(func() error { return fn(func(path string) bool { return s.paths[path] }) })
+}
+
+func (s *Store) withLatest(fn func() error) error {
+
 	lock, err := os.OpenFile(s.file+".lock", os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return err
@@ -84,6 +96,9 @@ func (s *Store) Add(path string) error {
 		return err
 	}
 	s.paths = latest.paths
+	return fn()
+}
+func (s *Store) saveAdded(path string) error {
 	if s.paths[path] {
 		return nil
 	}

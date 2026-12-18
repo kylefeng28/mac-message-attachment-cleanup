@@ -42,7 +42,9 @@ var (
 func (m *Model) View() tea.View {
 	var content string
 
-	if m.showHelp {
+	if m.trash.busy || len(m.trash.review) > 0 {
+		content = m.trashView()
+	} else if m.showHelp {
 		content = m.viewHelp()
 	} else {
 		switch m.view {
@@ -61,7 +63,11 @@ func (m *Model) viewMain() string {
 	var s strings.Builder
 
 	// Title
-	s.WriteString(titleStyle.Render("macOS Messages Attachments Cleanup"))
+	title := "macOS Messages Attachments Cleanup"
+	if n := len(m.trash.selected); n > 0 {
+		title = fmt.Sprintf("%d selected • Ctrl-d review • Esc clear", n)
+	}
+	s.WriteString(titleStyle.Render(title))
 	s.WriteString("\n\n")
 
 	if m.scanning {
@@ -189,6 +195,9 @@ func (m *Model) viewRow(index int) string {
 		cursor = "> "
 	}
 
+	if m.trash.selected[att.Path] != nil {
+		cursor = cursor[:1] + "*"
+	}
 	// Truncate filename to 28 chars for display
 	name := att.Filename
 	if len(name) > 28 {
@@ -240,6 +249,7 @@ func (m *Model) viewHelp() string {
 	s.WriteString("  Ctrl-f / Ctrl-b   Page forward / backward\n")
 	s.WriteString("  gg / G   Jump to first / last attachment\n")
 	s.WriteString("  f        Cycle age filter (none → 30d → 90d → 6mo → 1y → 2y → 3y)\n")
+	s.WriteString("  Space    Select / deselect (*) • Esc clears all\n  Ctrl-d   Review selection before moving to Trash\n")
 	s.WriteString("  K        Keep and hide from future scans\n")
 	s.WriteString("  p        Toggle automatic iTerm2 preview pane\n")
 	s.WriteString("  o        Open containing folder in Finder\n")

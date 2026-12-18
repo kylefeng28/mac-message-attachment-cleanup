@@ -13,7 +13,22 @@ import (
 // Update handles incoming messages and updates the model accordingly
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case trashDone:
+		m.trash.busy = false
+		m.trash.review = nil
+		clear(m.trash.selected)
+		m.notice = msg.notice
+		m.result, m.items, m.allItems = nil, nil, nil
+		m.hidden = 0
+		return m.handleScanDone(msg.scan)
 	case tea.KeyPressMsg:
+		if m.trash.busy {
+			return m, nil
+		}
+		if len(m.trash.review) > 0 {
+			cmd := m.handleReview(msg.String())
+			return m, tea.Batch(cmd, m.syncPreview())
+		}
 		_, cmd := m.handleKey(msg)
 		return m, tea.Batch(cmd, m.syncPreview())
 	case tea.WindowSizeMsg:
@@ -108,12 +123,19 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.cursor+1 < len(m.items) {
 			m.cursor++
 		}
+	case key.Matches(msg, DefaultKeyMap.Select):
+		m.toggleSelection()
+	case msg.String() == "esc":
+		clear(m.trash.selected)
+	case key.Matches(msg, DefaultKeyMap.Trash):
+		m.reviewTrash()
 	case key.Matches(msg, DefaultKeyMap.Keep):
 		if len(m.items) > 0 {
 			if err := m.kept.Add(m.items[m.cursor].Path); err != nil {
 				m.notice = "Keep failed: " + err.Error()
 				return m, nil
 			}
+			delete(m.trash.selected, m.items[m.cursor].Path)
 			m.hideKept()
 			m.applyFilter()
 			m.notice = "Kept • hidden from future scans"
@@ -132,6 +154,7 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(msg, DefaultKeyMap.Open):
 		return m, m.openInFinder()
 	case key.Matches(msg, DefaultKeyMap.Filter):
+		clear(m.trash.selected)
 		// Cycle to next age filter
 		m.ageFilterIdx = (m.ageFilterIdx + 1) % len(ageFilters)
 		m.applyFilter()
