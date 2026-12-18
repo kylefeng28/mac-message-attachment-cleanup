@@ -32,3 +32,26 @@ func TestJumps(t *testing.T) {
 		t.Fatal("gg")
 	}
 }
+
+func TestPageNavigation(t *testing.T) {
+	m := NewModel()
+	m.height = 15
+	page := func(code rune, cursor, offset int) {
+		t.Helper()
+		m.Update(tea.KeyPressMsg{Code: code, Mod: tea.ModCtrl})
+		if m.cursor != cursor || m.scrollOff != offset || m.ageFilterIdx != 0 {
+			t.Fatalf("Ctrl-%c: cursor %d offset %d filter %d, want %d %d 0", code, m.cursor, m.scrollOff, m.ageFilterIdx, cursor, offset)
+		}
+	}
+	page('f', 0, 0)
+	page('b', 0, 0)
+	m.items = make([]scanner.Attachment, 10)
+	press(m, "j")
+	page('f', 5, 4)
+	page('b', 1, 0)
+	page('b', 0, 0)
+	page('f', 4, 4)
+	page('f', 8, 6)
+	page('f', 9, 6)
+	page('f', 9, 6)
+}

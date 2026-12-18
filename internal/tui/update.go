@@ -83,6 +83,10 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case msg.String() == "G" || msg.String() == "shift+g":
 		m.cursor = max(0, len(m.items)-1)
+	case key.Matches(msg, DefaultKeyMap.PageForward):
+		m.movePage(1)
+	case key.Matches(msg, DefaultKeyMap.PageBack):
+		m.movePage(-1)
 	case key.Matches(msg, DefaultKeyMap.Up):
 		m.cursor = max(0, m.cursor-1)
 	case key.Matches(msg, DefaultKeyMap.Down):
@@ -113,6 +117,13 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	m.ensureVisible()
 	return m, nil
+}
+
+func (m *Model) movePage(direction int) {
+	rows := m.visibleRows()
+	delta := direction * rows
+	m.cursor = max(0, min(m.cursor+delta, len(m.items)-1))
+	m.scrollOff = max(0, min(m.scrollOff+delta, len(m.items)-rows))
 }
 
 func (m *Model) ensureVisible() {

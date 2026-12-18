@@ -227,6 +227,7 @@ func (m *Model) viewHelp() string {
 	s.WriteString("Key Bindings:\n\n")
 	s.WriteString("  ↑/k      Move up\n")
 	s.WriteString("  ↓/j      Move down\n")
+	s.WriteString("  Ctrl-f / Ctrl-b   Page forward / backward\n")
 	s.WriteString("  gg / G   Jump to first / last attachment\n")
 	s.WriteString("  f        Cycle age filter (none → 30d → 90d → 6mo → 1y → 2y → 3y)\n")
 	s.WriteString("  K        Keep and hide from future scans\n")

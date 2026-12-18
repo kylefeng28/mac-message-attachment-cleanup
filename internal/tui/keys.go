@@ -4,14 +4,15 @@ import "charm.land/bubbles/v2/key"
 
 // KeyMap defines the key bindings for the main view
 type KeyMap struct {
-	Up      key.Binding
-	Down    key.Binding
-	Keep    key.Binding
-	Preview key.Binding
-	Open    key.Binding
-	Filter  key.Binding
-	Quit    key.Binding
-	Help    key.Binding
+	Up                    key.Binding
+	Down                  key.Binding
+	PageForward, PageBack key.Binding
+	Keep                  key.Binding
+	Preview               key.Binding
+	Open                  key.Binding
+	Filter                key.Binding
+	Quit                  key.Binding
+	Help                  key.Binding
 }
 
 // ShortHelp returns the short help keybindings (shown in footer)
@@ -23,6 +24,7 @@ func (k KeyMap) ShortHelp() []key.Binding {
 func (k KeyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		{k.Up, k.Down, k.Keep, k.Preview, k.Open},
+		{k.PageForward, k.PageBack},
 		{k.Filter, k.Quit, k.Help},
 	}
 }
@@ -36,8 +38,10 @@ var DefaultKeyMap = KeyMap{
 		key.WithKeys("down", "j"),
 		key.WithHelp("↓/j", "down"),
 	),
-	Keep:    key.NewBinding(key.WithKeys("K", "shift+k"), key.WithHelp("K", "keep")),
-	Preview: key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "preview")),
+	PageForward: key.NewBinding(key.WithKeys("ctrl+f"), key.WithHelp("ctrl+f", "page forward")),
+	PageBack:    key.NewBinding(key.WithKeys("ctrl+b"), key.WithHelp("ctrl+b", "page back")),
+	Keep:        key.NewBinding(key.WithKeys("K", "shift+k"), key.WithHelp("K", "keep")),
+	Preview:     key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "preview")),
 	Open: key.NewBinding(
 		key.WithKeys("o"),
 		key.WithHelp("o", "Finder"),
