@@ -75,7 +75,7 @@ func (m *Model) handleScanDone(msg scanDoneMsg) (tea.Model, tea.Cmd) {
 	m.kept = msg.kept
 	m.result = msg.result
 	if m.result != nil {
-		m.hideKept()
+		m.allItems = m.result.Attachments
 		m.sortItems()
 		m.applyFilter()
 	}
@@ -123,6 +123,15 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.cursor+1 < len(m.items) {
 			m.cursor++
 		}
+	case key.Matches(msg, DefaultKeyMap.KeptView):
+		if m.result != nil {
+			clear(m.trash.selected)
+			m.showKept = !m.showKept
+			m.cursor, m.scrollOff = 0, 0
+			m.applyFilter()
+		}
+	case m.showKept && key.Matches(msg, DefaultKeyMap.Select, DefaultKeyMap.Trash, DefaultKeyMap.Filter):
+		m.notice = "Kept files are protected • K to unkeep"
 	case key.Matches(msg, DefaultKeyMap.Select):
 		m.toggleSelection()
 	case msg.String() == "esc":
@@ -131,14 +140,18 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.reviewTrash()
 	case key.Matches(msg, DefaultKeyMap.Keep):
 		if len(m.items) > 0 {
-			if err := m.kept.Add(m.items[m.cursor].Path); err != nil {
-				m.notice = "Keep failed: " + err.Error()
+			path := m.items[m.cursor].Path
+			set, notice := m.kept.Add, "Kept • Tab to review"
+			if m.showKept {
+				set, notice = m.kept.Remove, "Unkept • Tab to return"
+			}
+			if err := set(path); err != nil {
+				m.notice = "Keep update failed: " + err.Error()
 				return m, nil
 			}
-			delete(m.trash.selected, m.items[m.cursor].Path)
-			m.hideKept()
+			delete(m.trash.selected, path)
 			m.applyFilter()
-			m.notice = "Kept • hidden from future scans"
+			m.notice = notice
 		}
 		return m, nil
 	case key.Matches(msg, DefaultKeyMap.Preview):

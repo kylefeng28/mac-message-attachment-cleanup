@@ -3,7 +3,7 @@ package tui
 import (
 	"fmt"
 	"os"
-	"slices"
+
 	"sort"
 	"time"
 
@@ -48,6 +48,7 @@ type Model struct {
 	preview        previewState
 	kept           *keep.Store
 	hidden         int
+	showKept       bool
 	notice         string
 	pendingG       bool
 	view           View
@@ -128,24 +129,27 @@ func (m *Model) startScan() tea.Cmd {
 func (m *Model) applyFilter() {
 	f := ageFilters[m.ageFilterIdx]
 
-	if f.Duration == 0 {
-		// No filter — show everything
-		m.items = m.allItems
-	} else {
-		cutoff := time.Now().Add(-f.Duration)
-		filtered := make([]scanner.Attachment, 0, len(m.allItems))
-		for _, att := range m.allItems {
-			// Use message date if available, otherwise use file mod time
-			t := att.MessageDate
-			if t.IsZero() {
-				t = att.ModTime
+	m.hidden = 0
+	m.items = make([]scanner.Attachment, 0, len(m.allItems))
+	cutoff := time.Now().Add(-f.Duration)
+	for _, a := range m.allItems {
+		kept := m.kept.Contains(a.Path)
+		if kept {
+			m.hidden++
+		}
+		if kept != m.showKept {
+			continue
+		}
+		if !m.showKept && f.Duration != 0 {
+			date := a.MessageDate
+			if date.IsZero() {
+				date = a.ModTime
 			}
-			// Include if the attachment is older than the cutoff
-			if !t.IsZero() && t.Before(cutoff) {
-				filtered = append(filtered, att)
+			if date.IsZero() || !date.Before(cutoff) {
+				continue
 			}
 		}
-		m.items = filtered
+		m.items = append(m.items, a)
 	}
 
 	// Reset cursor/scroll to stay in bounds
@@ -160,13 +164,4 @@ func (m *Model) sortItems() {
 	sort.Slice(m.allItems, func(i, j int) bool {
 		return m.allItems[i].Size > m.allItems[j].Size
 	})
-}
-
-// Filter after merging disk and database records, before applying age filters.
-// Summary totals still describe the full scan.
-func (m *Model) hideKept() {
-	before := len(m.result.Attachments)
-	m.result.Attachments = slices.DeleteFunc(m.result.Attachments, func(a scanner.Attachment) bool { return m.kept.Contains(a.Path) })
-	m.allItems = m.result.Attachments
-	m.hidden += before - len(m.allItems)
 }

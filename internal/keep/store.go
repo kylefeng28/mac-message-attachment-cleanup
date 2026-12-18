@@ -61,16 +61,17 @@ func (s *Store) Contains(path string) bool {
 }
 
 // Add atomically persists path. Repeated additions are a no-op.
-func (s *Store) Add(path string) error {
+func (s *Store) Add(path string) error { return s.set(path, true) }
+
+func (s *Store) Remove(path string) error { return s.set(path, false) }
+
+func (s *Store) set(path string, value bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.paths[path] {
-		return nil
-	}
 	if !utf8.ValidString(path) {
 		return errors.New("keep: path is not valid UTF-8")
 	}
-	return s.withLatest(func() error { return s.saveAdded(path) })
+	return s.withLatest(func() error { return s.save(path, value) })
 }
 
 // WithLockedPaths prevents other app sessions changing protection while
@@ -98,15 +99,20 @@ func (s *Store) withLatest(fn func() error) error {
 	s.paths = latest.paths
 	return fn()
 }
-func (s *Store) saveAdded(path string) error {
-	if s.paths[path] {
+
+func (s *Store) save(path string, value bool) error {
+	if s.paths[path] == value {
 		return nil
 	}
 	paths := make([]string, 0, len(s.paths)+1)
 	for p := range s.paths {
-		paths = append(paths, p)
+		if p != path {
+			paths = append(paths, p)
+		}
 	}
-	paths = append(paths, path)
+	if value {
+		paths = append(paths, path)
+	}
 	slices.Sort(paths)
 
 	f, err := os.CreateTemp(filepath.Dir(s.file), ".keep-*")
@@ -127,6 +133,10 @@ func (s *Store) saveAdded(path string) error {
 	if err = os.Rename(f.Name(), s.file); err != nil {
 		return err
 	}
-	s.paths[path] = true
+	if value {
+		s.paths[path] = true
+	} else {
+		delete(s.paths, path)
+	}
 	return nil
 }

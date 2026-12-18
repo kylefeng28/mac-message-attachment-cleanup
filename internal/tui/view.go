@@ -64,6 +64,9 @@ func (m *Model) viewMain() string {
 
 	// Title
 	title := "macOS Messages Attachments Cleanup"
+	if m.showKept {
+		title = "Kept attachments • K unkeep • Tab back"
+	}
 	if n := len(m.trash.selected); n > 0 {
 		title = fmt.Sprintf("%d selected • Ctrl-d review • Esc clear", n)
 	}
@@ -148,7 +151,11 @@ func (m *Model) viewMain() string {
 
 	// Footer with help keybindings
 	s.WriteString("\n\n")
-	s.WriteString(helpStyle.Render(m.help.View(DefaultKeyMap)))
+	if m.showKept {
+		s.WriteString(helpStyle.Render("Tab back • K unkeep • p preview • ? help • q quit"))
+	} else {
+		s.WriteString(helpStyle.Render(m.help.View(DefaultKeyMap)))
+	}
 
 	return s.String()
 }
@@ -168,7 +175,7 @@ func (m *Model) viewStats() string {
 	if m.hidden > 0 {
 		stats += fmt.Sprintf(" • %d kept", m.hidden)
 	}
-	if filterLabel != "none" {
+	if !m.showKept && filterLabel != "none" {
 		stats += fmt.Sprintf(" • filter: older than %s (%d shown)", filterLabel, len(m.items))
 	}
 
@@ -250,7 +257,7 @@ func (m *Model) viewHelp() string {
 	s.WriteString("  gg / G   Jump to first / last attachment\n")
 	s.WriteString("  f        Cycle age filter (none → 30d → 90d → 6mo → 1y → 2y → 3y)\n")
 	s.WriteString("  Space    Select / deselect (*) • Esc clears all\n  Ctrl-d   Review selection before moving to Trash\n")
-	s.WriteString("  K        Keep and hide from future scans\n")
+	s.WriteString("  Tab      Switch between main and kept lists\n  K        Keep in main list / unkeep in Kept\n")
 	s.WriteString("  p        Toggle automatic iTerm2 preview pane\n")
 	s.WriteString("  o        Open containing folder in Finder\n")
 	s.WriteString("  ?        Toggle help\n")
