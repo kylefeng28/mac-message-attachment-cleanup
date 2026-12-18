@@ -47,9 +47,16 @@ func (m *Model) toggleSelection() {
 	m.trash.selected[a.Path] = info
 }
 
+func (m *Model) selection() map[string]os.FileInfo {
+	if m.duplicates != nil {
+		return m.duplicates.selected
+	}
+	return m.trash.selected
+}
 func (m *Model) reviewTrash() {
+	selected := m.selection()
 	for _, a := range m.items {
-		if m.trash.selected[a.Path] != nil {
+		if selected[a.Path] != nil {
 			m.trash.review = append(m.trash.review, a)
 		}
 	}
@@ -102,15 +109,26 @@ type trashDone struct {
 }
 
 func (m *Model) trashCommand() tea.Cmd {
-	batch, selected, move := m.trash.review, m.trash.selected, m.trash.move
+	batch, selected, move := m.trash.review, m.selection(), m.trash.move
+	duplicates := m.duplicates
 	store, scan := m.kept, m.startScan()
 	root := scanner.DefaultAttachmentsDir()
 	return func() tea.Msg {
+		var survivors map[string]duplicateCopy
+		if duplicates != nil {
+			survivors = duplicates.survivors()
+		}
 		moved := 0
 		var first error
 		err := store.WithLockedPaths(func(kept func(string) bool) error {
 			for _, a := range batch {
 				err := validateTarget(root, a.Path, selected[a.Path], kept)
+				if err == nil && duplicates != nil {
+					survivor, ok := survivors[a.Path]
+					if !ok || validateFile(root, survivor.Path, survivor.info) != nil {
+						err = errors.New("duplicate changed or missing")
+					}
+				}
 				if err == nil {
 					err = move(a.Path)
 				}
@@ -137,6 +155,10 @@ func validateTarget(root, path string, selected os.FileInfo, kept func(string) b
 	if selected == nil || kept(path) {
 		return errors.New("unselected or kept file skipped")
 	}
+	return validateFile(root, path, selected)
+}
+
+func validateFile(root, path string, selected os.FileInfo) error {
 	rel, err := filepath.Rel(root, path)
 	if err != nil || !filepath.IsLocal(rel) || !filepath.IsAbs(path) {
 		return errors.New("outside Attachments")

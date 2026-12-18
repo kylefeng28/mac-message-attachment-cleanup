@@ -13,7 +13,15 @@ import (
 // Update handles incoming messages and updates the model accordingly
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case duplicatesDone:
+		if m.duplicates == msg.dialog {
+			msg.dialog.cancel()
+			msg.dialog.cancel = nil
+			msg.dialog.groups, msg.dialog.skipped = msg.groups, msg.skipped
+		}
+		return m, nil
 	case trashDone:
+		m.duplicates = nil
 		m.trash.busy = false
 		m.trash.review = nil
 		clear(m.trash.selected)
@@ -27,6 +35,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if len(m.trash.review) > 0 {
 			cmd := m.handleReview(msg.String())
+			return m, tea.Batch(cmd, m.syncPreview())
+		}
+		if m.duplicates != nil {
+			cmd := m.duplicateKey(msg)
 			return m, tea.Batch(cmd, m.syncPreview())
 		}
 		_, cmd := m.handleKey(msg)
@@ -138,6 +150,8 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case m.showKept && key.Matches(msg, DefaultKeyMap.Select, DefaultKeyMap.Trash, DefaultKeyMap.Filter):
 		m.notice = "Kept files are protected • K to unkeep"
+	case key.Matches(msg, DefaultKeyMap.Duplicates):
+		return m, m.startDuplicates()
 	case key.Matches(msg, DefaultKeyMap.Select):
 		m.toggleSelection()
 	case msg.String() == "esc":

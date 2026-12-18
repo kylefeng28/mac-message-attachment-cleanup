@@ -44,6 +44,8 @@ func (m *Model) View() tea.View {
 
 	if m.trash.busy || len(m.trash.review) > 0 {
 		content = m.trashView()
+	} else if m.duplicates != nil {
+		content = m.duplicateView()
 	} else if m.showHelp {
 		content = m.viewHelp()
 	} else {
@@ -263,6 +265,7 @@ func (m *Model) viewHelp() string {
 	s.WriteString("  gg / G   Jump to first / last attachment\n")
 	s.WriteString("  s/t/z    Sort by sender / date / size • repeat to reverse\n")
 	s.WriteString("  f        Cycle age filter (none → 30d → 90d → 6mo → 1y → 2y → 3y)\n")
+	s.WriteString("  d        Scan current list for exact duplicates\n")
 	s.WriteString("  Space    Select / deselect (*) • Esc clears all\n  Ctrl-d   Review selection before moving to Trash\n")
 	s.WriteString("  Tab      Switch between main and kept lists\n  K        Keep in main list / unkeep in Kept\n")
 	s.WriteString("  p        Toggle automatic iTerm2 preview pane\n")

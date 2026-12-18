@@ -42,6 +42,7 @@ var ageFilters = []AgeFilter{
 }
 
 type Model struct {
+	duplicates     *duplicateDialog
 	order          sortOrder
 	reverse        bool
 	trash          trashState
