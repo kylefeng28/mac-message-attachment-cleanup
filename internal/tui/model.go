@@ -37,9 +37,10 @@ var ageFilters = []AgeFilter{
 }
 
 type Model struct {
-	view   View
-	width  int
-	height int
+	pendingG bool
+	view     View
+	width    int
+	height   int
 
 	// Scanning state
 	scanning bool
@@ -61,7 +62,7 @@ type Model struct {
 	scanErr   error                // Fatal scan error (e.g. directory missing)
 
 	// Age filter
-	ageFilterIdx int               // Index into ageFilters slice (0 = no filter)
+	ageFilterIdx int // Index into ageFilters slice (0 = no filter)
 }
 
 func NewModel() *Model {
@@ -128,9 +129,7 @@ func (m *Model) applyFilter() {
 	if m.cursor >= len(m.items) {
 		m.cursor = max(0, len(m.items)-1)
 	}
-	if m.scrollOff > m.cursor {
-		m.scrollOff = m.cursor
-	}
+	m.ensureVisible()
 }
 
 // sortItems sorts allItems by size descending

@@ -18,6 +18,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		m.help.SetWidth(msg.Width)
+		m.ensureVisible()
 		return m, nil
 	case spinner.TickMsg:
 		if m.scanning {
@@ -53,6 +54,8 @@ func (m *Model) handleScanDone(msg scanDoneMsg) (tea.Model, tea.Cmd) {
 
 // handleKey processes key press events
 func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	pending := m.pendingG
+	m.pendingG = false
 	// If help is shown, any key dismisses it
 	if m.showHelp {
 		m.showHelp = false
@@ -65,25 +68,20 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(msg, DefaultKeyMap.Help):
 		m.showHelp = !m.showHelp
 		return m, nil
+	case msg.String() == "g":
+		if pending {
+			m.cursor = 0
+		} else {
+			m.pendingG = true
+		}
+	case msg.String() == "G" || msg.String() == "shift+g":
+		m.cursor = max(0, len(m.items)-1)
 	case key.Matches(msg, DefaultKeyMap.Up):
-		if m.cursor > 0 {
-			m.cursor--
-			// Scroll up if cursor moves above visible area
-			if m.cursor < m.scrollOff {
-				m.scrollOff = m.cursor
-			}
-		}
-		return m, nil
+		m.cursor = max(0, m.cursor-1)
 	case key.Matches(msg, DefaultKeyMap.Down):
-		if len(m.items) > 0 && m.cursor < len(m.items)-1 {
+		if m.cursor+1 < len(m.items) {
 			m.cursor++
-			// Scroll down if cursor moves below visible area
-			visibleRows := m.visibleRows()
-			if m.cursor >= m.scrollOff+visibleRows {
-				m.scrollOff = m.cursor - visibleRows + 1
-			}
 		}
-		return m, nil
 	case key.Matches(msg, DefaultKeyMap.Open):
 		return m, m.openInFinder()
 	case key.Matches(msg, DefaultKeyMap.Filter):
@@ -93,7 +91,13 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	m.ensureVisible()
 	return m, nil
+}
+
+func (m *Model) ensureVisible() {
+	rows := m.visibleRows()
+	m.scrollOff = max(m.cursor-rows+1, min(m.scrollOff, m.cursor, max(0, len(m.items)-rows)))
 }
 
 // openInFinder reveals the currently selected attachment's containing folder in Finder
@@ -117,7 +121,7 @@ func (m *Model) openInFinder() tea.Cmd {
 // accounting for header/footer chrome.
 func (m *Model) visibleRows() int {
 	// Reserve: title(1) + blank(1) + stats(1) + blank(1) + header(1) + list... + scroll(1) + blank(1) + path(1) + blank(1) + footer(1)
-	const chrome = 10
+	const chrome = 11
 	rows := m.height - chrome
 	if rows < 1 {
 		rows = 1
