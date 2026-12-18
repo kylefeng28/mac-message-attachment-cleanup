@@ -23,6 +23,7 @@ type Attachment struct {
 	ModTime  time.Time // File modification time
 
 	// Conversation metadata (from chat.db, may be empty if not found)
+	Sender         string
 	ChatIdentifier string    // Contact phone/email or group ID (e.g. "+15551234567")
 	MessageDate    time.Time // When the message containing this attachment was sent
 }
@@ -127,6 +128,7 @@ func (s *Scanner) Scan() (*ScanResult, error) {
 
 		// Try to match by full path
 		if rec, ok := dbByPath[diskFile.path]; ok {
+			att.Sender = rec.Sender
 			att.ChatIdentifier = rec.ChatIdentifier
 			att.MessageDate = rec.MessageDate
 			result.DBCount++
@@ -202,6 +204,7 @@ func (s *Scanner) scanFilesystem() ([]diskFile, error) {
 // dbAttachmentRecord holds a row from the chat.db query.
 type dbAttachmentRecord struct {
 	FilePath       string
+	Sender         string
 	ChatIdentifier string
 	MessageDate    time.Time
 }
@@ -235,7 +238,7 @@ func (s *Scanner) queryDatabase() ([]dbAttachmentRecord, error) {
 		SELECT
 			attachment.filename,
 			chat.chat_identifier,
-			message.date
+			message.date, NULL AS sender
 		FROM
 			message
 		JOIN
@@ -253,7 +256,12 @@ func (s *Scanner) queryDatabase() ([]dbAttachmentRecord, error) {
 			chat.chat_identifier, message.date
 	`
 
-	rows, err := db.Query(query)
+	// A group chat identifier describes the conversation, not its sender.
+	senderQuery := strings.Replace(query, "NULL AS sender", "CASE WHEN message.is_from_me = 1 THEN 'Me' ELSE (SELECT id FROM handle WHERE handle.ROWID = message.handle_id) END AS sender", 1)
+	rows, err := db.Query(senderQuery)
+	if err != nil {
+		rows, err = db.Query(query)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("querying attachments: %w", err)
 	}
@@ -268,9 +276,10 @@ func (s *Scanner) queryDatabase() ([]dbAttachmentRecord, error) {
 			filename       sql.NullString
 			chatIdentifier sql.NullString
 			dateNano       sql.NullInt64
+			sender         sql.NullString
 		)
 
-		if err := rows.Scan(&filename, &chatIdentifier, &dateNano); err != nil {
+		if err := rows.Scan(&filename, &chatIdentifier, &dateNano, &sender); err != nil {
 			continue // Skip malformed rows
 		}
 
@@ -281,6 +290,7 @@ func (s *Scanner) queryDatabase() ([]dbAttachmentRecord, error) {
 		rec := dbAttachmentRecord{
 			FilePath:       filename.String,
 			ChatIdentifier: chatIdentifier.String,
+			Sender:         sender.String,
 		}
 
 		// Convert Apple's nanosecond Cocoa timestamp to Go time

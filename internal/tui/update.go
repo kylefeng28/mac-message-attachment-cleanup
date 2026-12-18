@@ -113,6 +113,12 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case msg.String() == "G" || msg.String() == "shift+g":
 		m.cursor = max(0, len(m.items)-1)
+	case msg.String() == "s":
+		m.changeSort(bySender)
+	case msg.String() == "t":
+		m.changeSort(byDate)
+	case msg.String() == "z":
+		m.changeSort(bySize)
 	case key.Matches(msg, DefaultKeyMap.PageForward):
 		m.movePage(1)
 	case key.Matches(msg, DefaultKeyMap.PageBack):

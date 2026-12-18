@@ -70,7 +70,13 @@ func (m *Model) viewMain() string {
 	if n := len(m.trash.selected); n > 0 {
 		title = fmt.Sprintf("%d selected • Ctrl-d review • Esc clear", n)
 	}
-	s.WriteString(titleStyle.Render(title))
+	labels := []string{"[z] size", "[s] sender", "[t] date"}
+	arrow := "↓"
+	if (m.order == bySender) != m.reverse {
+		arrow = "↑"
+	}
+	labels[m.order] += arrow
+	s.WriteString(titleStyle.Render(title) + "  " + headerStyle.Render(strings.Join(labels, "  ")))
 	s.WriteString("\n\n")
 
 	if m.scanning {
@@ -188,7 +194,7 @@ func (m *Model) viewListHeader() string {
 		return headerStyle.Render(fmt.Sprintf("  %-*s %8s", p.column-15, "Filename", "Size"))
 	}
 	return headerStyle.Render(
-		fmt.Sprintf("  %-30s %8s  %-20s  %s", "Filename", "Size", "Contact", "Date"),
+		fmt.Sprintf("  %-30s %8s  %-20s  %s", "Filename", "Size", "Sender", "Date"),
 	)
 }
 
@@ -215,7 +221,7 @@ func (m *Model) viewRow(index int) string {
 	sizeStr := formatBytes(att.Size)
 
 	// Format contact (truncate to 18 chars)
-	contact := att.ChatIdentifier
+	contact := att.Sender
 	if contact == "" {
 		contact = "unknown"
 	}
@@ -225,8 +231,8 @@ func (m *Model) viewRow(index int) string {
 
 	// Format date
 	dateStr := ""
-	if !att.MessageDate.IsZero() {
-		dateStr = att.MessageDate.Format("2006-01-02")
+	if date := attachmentDate(att); !date.IsZero() {
+		dateStr = date.Format("2006-01-02")
 	}
 
 	line := fmt.Sprintf("%s%-30s %8s  %-20s  %s", cursor, name, sizeStr, contact, dateStr)
@@ -255,6 +261,7 @@ func (m *Model) viewHelp() string {
 	s.WriteString("  ↓/j      Move down\n")
 	s.WriteString("  Ctrl-f / Ctrl-b   Page forward / backward\n")
 	s.WriteString("  gg / G   Jump to first / last attachment\n")
+	s.WriteString("  s/t/z    Sort by sender / date / size • repeat to reverse\n")
 	s.WriteString("  f        Cycle age filter (none → 30d → 90d → 6mo → 1y → 2y → 3y)\n")
 	s.WriteString("  Space    Select / deselect (*) • Esc clears all\n  Ctrl-d   Review selection before moving to Trash\n")
 	s.WriteString("  Tab      Switch between main and kept lists\n  K        Keep in main list / unkeep in Kept\n")

@@ -1,6 +1,6 @@
 # macOS Messages Attachments Cleanup
 
-Review local Messages attachments, largest first. The app uses `chat.db` for contact names and dates when available. Confirmed deletions move local files to macOS Trash using `/usr/bin/trash`. Messages may lose access to those attachments. The app leaves `chat.db` unchanged.
+Review local Messages attachments, largest first. The app uses `chat.db` for sender identifiers and dates when available. Confirmed deletions move local files to macOS Trash using `/usr/bin/trash`. Messages may lose access to those attachments. The app leaves `chat.db` unchanged.
 
 ![Attachment list with a selected MOV file and its first frame in the right pane](docs/preview.png)
 
@@ -18,6 +18,7 @@ Review local Messages attachments, largest first. The app uses `chat.db` for con
 | `gg` / `G` | Jump to first / last |
 | `Space` / `Esc` | Toggle selection (*) / clear all. Changing filters clears selection. |
 | `Ctrl-d` | Review selected files. Press uppercase `Y` to move to Trash or `Esc` to cancel. |
+| `s` / `t` / `z` | Sort by sender / date / size. Press again to reverse. Dates fall back to file modification time. |
 | `f` | Cycle minimum age |
 | `p` | Toggle the preview pane |
 | `Tab` | Switch between the main list and Kept. Clears selection. |

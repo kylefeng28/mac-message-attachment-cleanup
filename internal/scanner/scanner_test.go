@@ -49,3 +49,32 @@ func TestScanUsesDatabaseOnlyForLocalFiles(t *testing.T) {
 		t.Fatal(r.Attachments)
 	}
 }
+
+func TestGroupSender(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chat.db")
+	db, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	_, err = db.Exec(`
+ CREATE TABLE message(date,handle_id,is_from_me);
+ CREATE TABLE handle(id);
+ CREATE TABLE chat(chat_identifier);
+ CREATE TABLE chat_message_join(message_id,chat_id);
+ CREATE TABLE message_attachment_join(message_id,attachment_id);
+ CREATE TABLE attachment(filename);
+ INSERT INTO handle VALUES('sender');
+ INSERT INTO message VALUES(1000000000,1,0),(2000000000,0,1);
+ INSERT INTO chat VALUES('group');
+ INSERT INTO chat_message_join VALUES(1,1),(2,1);
+ INSERT INTO message_attachment_join VALUES(1,1),(2,2);
+ INSERT INTO attachment VALUES('a.jpg'),('b.jpg');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := New("", path).queryDatabase()
+	if err != nil || len(rows) != 2 || rows[0].Sender != "sender" || rows[1].Sender != "Me" {
+		t.Fatal(rows, err)
+	}
+}

@@ -1,10 +1,11 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
 	"os"
-
-	"sort"
+	"slices"
+	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/help"
@@ -41,6 +42,8 @@ var ageFilters = []AgeFilter{
 }
 
 type Model struct {
+	order          sortOrder
+	reverse        bool
 	trash          trashState
 	prefetch       prefetchState
 	frames         *frameCache
@@ -68,7 +71,7 @@ type Model struct {
 
 	// Scan results
 	result    *scanner.ScanResult  // The full scan result
-	allItems  []scanner.Attachment // All attachments (unfiltered, sorted by size)
+	allItems  []scanner.Attachment // All attachments (unfiltered, current sort order)
 	items     []scanner.Attachment // Currently displayed (filtered) attachments
 	cursor    int                  // Currently highlighted item in the list
 	scrollOff int                  // Scroll offset for the list viewport
@@ -141,10 +144,7 @@ func (m *Model) applyFilter() {
 			continue
 		}
 		if !m.showKept && f.Duration != 0 {
-			date := a.MessageDate
-			if date.IsZero() {
-				date = a.ModTime
-			}
+			date := attachmentDate(a)
 			if date.IsZero() || !date.Before(cutoff) {
 				continue
 			}
@@ -159,9 +159,49 @@ func (m *Model) applyFilter() {
 	m.ensureVisible()
 }
 
-// sortItems sorts allItems by size descending
+type sortOrder int
+
+const (
+	bySize sortOrder = iota
+	bySender
+	byDate
+)
+
+func attachmentDate(a scanner.Attachment) time.Time {
+	if a.MessageDate.IsZero() {
+		return a.ModTime
+	}
+	return a.MessageDate
+}
+
+func (m *Model) changeSort(order sortOrder) {
+	m.reverse = m.order == order && !m.reverse
+	m.order = order
+	m.cursor, m.scrollOff = 0, 0
+	m.sortItems()
+	m.applyFilter()
+}
+
 func (m *Model) sortItems() {
-	sort.Slice(m.allItems, func(i, j int) bool {
-		return m.allItems[i].Size > m.allItems[j].Size
+	slices.SortFunc(m.allItems, func(a, b scanner.Attachment) int {
+		var n int
+		switch m.order {
+		case bySize:
+			n = cmp.Compare(b.Size, a.Size)
+		case bySender:
+			if (a.Sender == "") != (b.Sender == "") {
+				if a.Sender == "" {
+					return 1
+				}
+				return -1
+			}
+			n = strings.Compare(strings.ToLower(a.Sender), strings.ToLower(b.Sender))
+		case byDate:
+			n = attachmentDate(b).Compare(attachmentDate(a))
+		}
+		if m.reverse {
+			n = -n
+		}
+		return cmp.Or(n, cmp.Compare(b.Size, a.Size), strings.Compare(a.Path, b.Path))
 	})
 }
