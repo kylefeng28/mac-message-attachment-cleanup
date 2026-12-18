@@ -148,14 +148,20 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.cursor, m.scrollOff = 0, 0
 			m.applyFilter()
 		}
-	case m.showKept && key.Matches(msg, DefaultKeyMap.Select, DefaultKeyMap.Trash, DefaultKeyMap.Filter):
+	case m.showKept && key.Matches(msg, DefaultKeyMap.Range, DefaultKeyMap.Select, DefaultKeyMap.Trash, DefaultKeyMap.Filter):
 		m.notice = "Kept files are protected • K to unkeep"
 	case key.Matches(msg, DefaultKeyMap.Duplicates):
 		return m, m.startDuplicates()
-	case key.Matches(msg, DefaultKeyMap.Select):
-		m.toggleSelection()
+	case key.Matches(msg, DefaultKeyMap.Range, DefaultKeyMap.Select):
+		if len(m.items) > 0 {
+			m.markRows(m.cursor, key.Matches(msg, DefaultKeyMap.Range))
+		}
 	case msg.String() == "esc":
-		clear(m.trash.selected)
+		if m.anchor != nil {
+			m.anchor = nil
+		} else {
+			clear(m.trash.selected)
+		}
 	case key.Matches(msg, DefaultKeyMap.Trash):
 		m.reviewTrash()
 	case key.Matches(msg, DefaultKeyMap.Keep):

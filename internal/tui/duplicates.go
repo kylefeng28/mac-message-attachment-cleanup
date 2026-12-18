@@ -44,6 +44,7 @@ func (m *Model) startDuplicates() tea.Cmd {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	d := &duplicateDialog{cancel: cancel, selected: make(map[string]os.FileInfo)}
+	m.anchor = nil
 	m.duplicates = d
 	items := m.items
 	return func() tea.Msg {
@@ -129,6 +130,12 @@ func (m *Model) duplicateKey(msg tea.KeyPressMsg) tea.Cmd {
 	m.notice = ""
 	switch msg.String() {
 	case "esc", "q", "ctrl+c":
+		if m.anchor != nil {
+			m.anchor = nil
+			if msg.String() == "esc" {
+				return nil
+			}
+		}
 		if d.cancel != nil {
 			d.cancel()
 		}
@@ -147,26 +154,13 @@ func (m *Model) duplicateKey(msg tea.KeyPressMsg) tea.Cmd {
 	case msg.String() == "right" || msg.String() == "l":
 		d.group = min(len(d.groups)-1, d.group+1)
 		d.row = 0
+		m.anchor = nil
 	case msg.String() == "left" || msg.String() == "h":
 		d.group = max(0, d.group-1)
 		d.row = 0
-	case key.Matches(msg, DefaultKeyMap.Select):
-		a := copies[d.row]
-		if d.selected[a.Path] != nil {
-			delete(d.selected, a.Path)
-			return nil
-		}
-		remaining := 0
-		for _, c := range copies {
-			if d.selected[c.Path] == nil {
-				remaining++
-			}
-		}
-		if remaining <= 1 {
-			m.notice = "Leave at least one copy"
-			return nil
-		}
-		d.selected[a.Path] = a.info
+		m.anchor = nil
+	case key.Matches(msg, DefaultKeyMap.Range, DefaultKeyMap.Select):
+		m.markRows(d.row, key.Matches(msg, DefaultKeyMap.Range))
 	case key.Matches(msg, DefaultKeyMap.Trash):
 		m.reviewTrash()
 	}
@@ -185,14 +179,20 @@ func (m *Model) duplicateView() string {
 	}
 	copies := d.groups[d.group].copies
 	fmt.Fprintf(&b, "Group %d/%d • %s each • copy %d/%d\n", d.group+1, len(d.groups), formatBytes(copies[0].Size), d.row+1, len(copies))
-	b.WriteString("←/→ group • ↑/↓ copy • Space mark for Trash\nCtrl-d review • Esc discard\n")
-	b.WriteString(errorStyle.Render(m.notice) + "\n")
+	b.WriteString("←/→ group • ↑/↓ copy • Space mark • v range\nCtrl-d review • Esc discard\n")
+	if m.anchor != nil {
+		b.WriteString(m.rangeHint(d.row) + "\n")
+	} else {
+		b.WriteString(errorStyle.Render(m.notice) + "\n")
+	}
 	rows := max(1, (m.height-9)/2)
 	start := max(0, d.row-rows+1)
 	for i := start; i < min(len(copies), start+rows); i++ {
 		a := copies[i]
 		mark := "[ ]"
-		if d.selected[a.Path] != nil {
+		if m.inRange(i, d.row) {
+			mark = "[+]"
+		} else if d.selected[a.Path] != nil {
 			mark = "[x]"
 		}
 		sender := a.Sender

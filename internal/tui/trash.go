@@ -30,23 +30,6 @@ func moveToTrash(path string) error {
 	return nil
 }
 
-func (m *Model) toggleSelection() {
-	if len(m.items) == 0 {
-		return
-	}
-	a := m.items[m.cursor]
-	if _, ok := m.trash.selected[a.Path]; ok {
-		delete(m.trash.selected, a.Path)
-		return
-	}
-	info, err := os.Lstat(a.Path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() != a.Size || !info.ModTime().Equal(a.ModTime) {
-		m.notice = "File missing or changed. Restart to rescan."
-		return
-	}
-	m.trash.selected[a.Path] = info
-}
-
 func (m *Model) selection() map[string]os.FileInfo {
 	if m.duplicates != nil {
 		return m.duplicates.selected
@@ -54,6 +37,10 @@ func (m *Model) selection() map[string]os.FileInfo {
 	return m.trash.selected
 }
 func (m *Model) reviewTrash() {
+	if m.anchor != nil {
+		m.notice = "Finish the range with v or Space first"
+		return
+	}
 	selected := m.selection()
 	for _, a := range m.items {
 		if selected[a.Path] != nil {

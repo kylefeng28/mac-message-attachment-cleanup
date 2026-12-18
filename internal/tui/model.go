@@ -42,6 +42,7 @@ var ageFilters = []AgeFilter{
 }
 
 type Model struct {
+	anchor         *int
 	duplicates     *duplicateDialog
 	order          sortOrder
 	reverse        bool
@@ -131,6 +132,7 @@ func (m *Model) startScan() tea.Cmd {
 
 // applyFilter rebuilds m.items from m.allItems using the current age filter
 func (m *Model) applyFilter() {
+	m.anchor = nil
 	f := ageFilters[m.ageFilterIdx]
 
 	m.hidden = 0

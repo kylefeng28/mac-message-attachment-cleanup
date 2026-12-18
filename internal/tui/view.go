@@ -72,6 +72,9 @@ func (m *Model) viewMain() string {
 	if n := len(m.trash.selected); n > 0 {
 		title = fmt.Sprintf("%d selected • Ctrl-d review • Esc clear", n)
 	}
+	if m.anchor != nil {
+		title = m.rangeHint(m.cursor)
+	}
 	labels := []string{"[z] size", "[s] sender", "[t] date"}
 	arrow := "↓"
 	if (m.order == bySender) != m.reverse {
@@ -210,7 +213,9 @@ func (m *Model) viewRow(index int) string {
 		cursor = "> "
 	}
 
-	if m.trash.selected[att.Path] != nil {
+	if m.inRange(index, m.cursor) {
+		cursor = cursor[:1] + "+"
+	} else if m.trash.selected[att.Path] != nil {
 		cursor = cursor[:1] + "*"
 	}
 	// Truncate filename to 28 chars for display
@@ -266,6 +271,7 @@ func (m *Model) viewHelp() string {
 	s.WriteString("  s/t/z    Sort by sender / date / size • repeat to reverse\n")
 	s.WriteString("  f        Cycle age filter (none → 30d → 90d → 6mo → 1y → 2y → 3y)\n")
 	s.WriteString("  d        Scan current list for exact duplicates\n")
+	s.WriteString("  v        Start range (+) • v/Space select • Esc cancel\n")
 	s.WriteString("  Space    Select / deselect (*) • Esc clears all\n  Ctrl-d   Review selection before moving to Trash\n")
 	s.WriteString("  Tab      Switch between main and kept lists\n  K        Keep in main list / unkeep in Kept\n")
 	s.WriteString("  p        Toggle automatic iTerm2 preview pane\n")

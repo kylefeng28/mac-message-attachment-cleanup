@@ -17,6 +17,7 @@ Review local Messages attachments, largest first. The app uses `chat.db` for sen
 | `Ctrl-f` / `Ctrl-b` | Page forward / back |
 | `gg` / `G` | Jump to first / last |
 | `d` | Scan the current filtered list for exact duplicates (kept files excluded). |
+| `v` | Start a range, move in either direction, then press `v` or `Space` to select both endpoints and every row between them. `Esc` cancels the range. |
 | `Space` / `Esc` | Toggle selection (*) / clear all. Changing filters clears selection. |
 | `Ctrl-d` | Review selected files. Press uppercase `Y` to move to Trash or `Esc` to cancel. |
 | `s` / `t` / `z` | Sort by sender / date / size. Press again to reverse. Dates fall back to file modification time. |
@@ -27,7 +28,7 @@ Review local Messages attachments, largest first. The app uses `chat.db` for sen
 | `o` | Open the containing folder in Finder |
 | `?` / `q` | Help / quit |
 
-**Duplicates** — Press `d` to compare equal-size files by SHA-256. Use ←/→ to switch groups and ↑/↓ to choose a copy. Press `Space` to mark copies for Trash. At least one per group must remain. Press `Ctrl-d` to review only these marks, then `Y` to confirm. `Esc` backs out.
+**Duplicates** — Press `d` to compare equal-size files by SHA-256. Use ←/→ to switch groups and ↑/↓ to choose a copy. Use `Space` or a `v` range to mark copies within a group. At least one per group must remain. Press `Ctrl-d` to review only these marks, then `Y` to confirm. `Esc` backs out.
 
 **Video cache** — With previews enabled, the app prepares first frames for the visible page and the next two pages, one video at a time. Private PNGs persist in `~/Library/Caches/mac-message-attachments-cleanup/frames-v1/`. The next successful scan removes frames for missing or changed videos. Press `p` to stop prefetching.
 
