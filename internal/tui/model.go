@@ -37,6 +37,7 @@ var ageFilters = []AgeFilter{
 }
 
 type Model struct {
+	notice   string
 	pendingG bool
 	view     View
 	width    int

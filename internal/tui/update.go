@@ -27,6 +27,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 		return m, nil
+	case previewDone:
+		if msg.err != nil {
+			m.notice = "Cannot preview this file • select a readable image"
+		}
+		return m, nil
 	case scanDoneMsg:
 		return m.handleScanDone(msg)
 	}
@@ -54,6 +59,7 @@ func (m *Model) handleScanDone(msg scanDoneMsg) (tea.Model, tea.Cmd) {
 
 // handleKey processes key press events
 func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	m.notice = ""
 	pending := m.pendingG
 	m.pendingG = false
 	// If help is shown, any key dismisses it
@@ -82,6 +88,8 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.cursor+1 < len(m.items) {
 			m.cursor++
 		}
+	case key.Matches(msg, DefaultKeyMap.Preview):
+		return m, m.preview()
 	case key.Matches(msg, DefaultKeyMap.Open):
 		return m, m.openInFinder()
 	case key.Matches(msg, DefaultKeyMap.Filter):

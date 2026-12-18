@@ -119,7 +119,9 @@ func (m *Model) viewMain() string {
 		}
 
 		// Show the relative path of the selected attachment at the bottom
-		if len(m.items) > 0 && m.cursor < len(m.items) {
+		if m.notice != "" {
+			s.WriteString("\n" + statusStyle.Render(m.notice))
+		} else if len(m.items) > 0 && m.cursor < len(m.items) {
 			s.WriteString("\n")
 			s.WriteString(statusStyle.Render(m.selectedSuffixPath()))
 		}
@@ -224,6 +226,7 @@ func (m *Model) viewHelp() string {
 	s.WriteString("  ↓/j      Move down\n")
 	s.WriteString("  gg / G   Jump to first / last attachment\n")
 	s.WriteString("  f        Cycle age filter (none → 30d → 90d → 6mo → 1y → 2y → 3y)\n")
+	s.WriteString("  p        Preview image in iTerm2 (Enter to return)\n")
 	s.WriteString("  o        Open containing folder in Finder\n")
 	s.WriteString("  ?        Toggle help\n")
 	s.WriteString("  q        Quit\n")
