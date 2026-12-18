@@ -78,14 +78,14 @@ func (m *Model) viewMain() string {
 		// Show fatal scan error
 		s.WriteString(errorStyle.Render("Error: " + m.scanErr.Error()))
 		s.WriteString("\n\n")
-		s.WriteString(statusStyle.Render("Ensure Full Disk Access is granted in System Settings > Privacy & Security."))
+		s.WriteString(statusStyle.Render("Scan stopped. Check the file or permissions shown above."))
 	} else if m.result != nil {
 		// Show scan summary stats
 		s.WriteString(m.viewStats())
 		s.WriteString("\n\n")
 
 		if len(m.items) == 0 {
-			s.WriteString(statusStyle.Render("No media attachments found."))
+			s.WriteString(statusStyle.Render("No matching attachments."))
 		} else {
 			// Column header
 			s.WriteString(m.viewListHeader())
@@ -148,6 +148,9 @@ func (m *Model) viewStats() string {
 		r.DBCount,
 	)
 
+	if m.hidden > 0 {
+		stats += fmt.Sprintf(" • %d kept", m.hidden)
+	}
 	if filterLabel != "none" {
 		stats += fmt.Sprintf(" • filter: older than %s (%d shown)", filterLabel, len(m.items))
 	}
@@ -226,6 +229,7 @@ func (m *Model) viewHelp() string {
 	s.WriteString("  ↓/j      Move down\n")
 	s.WriteString("  gg / G   Jump to first / last attachment\n")
 	s.WriteString("  f        Cycle age filter (none → 30d → 90d → 6mo → 1y → 2y → 3y)\n")
+	s.WriteString("  K        Keep and hide from future scans\n")
 	s.WriteString("  p        Preview image in iTerm2 (Enter to return)\n")
 	s.WriteString("  o        Open containing folder in Finder\n")
 	s.WriteString("  ?        Toggle help\n")

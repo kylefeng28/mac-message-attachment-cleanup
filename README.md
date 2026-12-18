@@ -10,3 +10,7 @@ Inspired by:
 Use `j`/`k` to move, `gg`/`G` to jump to the first/last filtered attachment, and `?` for help.
 
 In a direct iTerm2 session, press `p` to preview a local image and Enter to return. macOS `sips` creates a temporary thumbnail.
+
+Press `K` (Shift+k) to keep the selected attachment. It disappears immediately and stays hidden on later scans. Summary totals include kept items. The app never deletes attachments.
+
+Keep matches the exact path. Moving a file changes its path. To undo, close the app, remove the corresponding entry from `~/Library/Application Support/mac-message-attachments-cleanup/keep.json` (a JSON array of paths), and reopen the app.

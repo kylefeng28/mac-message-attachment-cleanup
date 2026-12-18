@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -9,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/sakuya/mac-message-attachments-cleanup/internal/keep"
 	"github.com/sakuya/mac-message-attachments-cleanup/internal/scanner"
 )
 
@@ -37,6 +40,8 @@ var ageFilters = []AgeFilter{
 }
 
 type Model struct {
+	kept     *keep.Store
+	hidden   int
 	notice   string
 	pendingG bool
 	view     View
@@ -89,6 +94,7 @@ func (m *Model) Init() tea.Cmd {
 
 // scanDoneMsg is sent when the background scan completes
 type scanDoneMsg struct {
+	kept   *keep.Store
 	result *scanner.ScanResult
 	err    error
 }
@@ -97,8 +103,12 @@ type scanDoneMsg struct {
 func (m *Model) startScan() tea.Cmd {
 	sc := m.scanner
 	return func() tea.Msg {
+		store, err := keep.Open()
+		if err != nil {
+			return scanDoneMsg{err: fmt.Errorf("loading keep list: %w", err)}
+		}
 		result, err := sc.Scan()
-		return scanDoneMsg{result: result, err: err}
+		return scanDoneMsg{kept: store, result: result, err: err}
 	}
 }
 
@@ -138,4 +148,13 @@ func (m *Model) sortItems() {
 	sort.Slice(m.allItems, func(i, j int) bool {
 		return m.allItems[i].Size > m.allItems[j].Size
 	})
+}
+
+// Filter after merging disk and database records, before applying age filters.
+// Summary totals still describe the full scan.
+func (m *Model) hideKept() {
+	before := len(m.result.Attachments)
+	m.result.Attachments = slices.DeleteFunc(m.result.Attachments, func(a scanner.Attachment) bool { return m.kept.Contains(a.Path) })
+	m.allItems = m.result.Attachments
+	m.hidden += before - len(m.allItems)
 }

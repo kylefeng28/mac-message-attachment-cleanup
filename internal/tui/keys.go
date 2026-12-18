@@ -6,6 +6,7 @@ import "charm.land/bubbles/v2/key"
 type KeyMap struct {
 	Up      key.Binding
 	Down    key.Binding
+	Keep    key.Binding
 	Preview key.Binding
 	Open    key.Binding
 	Filter  key.Binding
@@ -15,13 +16,13 @@ type KeyMap struct {
 
 // ShortHelp returns the short help keybindings (shown in footer)
 func (k KeyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.Up, k.Down, k.Preview, k.Filter, k.Open, k.Quit, k.Help}
+	return []key.Binding{k.Up, k.Down, k.Keep, k.Preview, k.Filter, k.Open, k.Quit, k.Help}
 }
 
 // FullHelp returns the full set of keybindings for the help overlay
 func (k KeyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
-		{k.Up, k.Down, k.Preview, k.Open},
+		{k.Up, k.Down, k.Keep, k.Preview, k.Open},
 		{k.Filter, k.Quit, k.Help},
 	}
 }
@@ -35,14 +36,15 @@ var DefaultKeyMap = KeyMap{
 		key.WithKeys("down", "j"),
 		key.WithHelp("↓/j", "down"),
 	),
+	Keep:    key.NewBinding(key.WithKeys("K", "shift+k"), key.WithHelp("K", "keep")),
 	Preview: key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "preview")),
 	Open: key.NewBinding(
 		key.WithKeys("o"),
-		key.WithHelp("o", "open in Finder"),
+		key.WithHelp("o", "Finder"),
 	),
 	Filter: key.NewBinding(
 		key.WithKeys("f"),
-		key.WithHelp("f", "cycle age filter"),
+		key.WithHelp("f", "age"),
 	),
 	Quit: key.NewBinding(
 		key.WithKeys("q", "ctrl+c"),

@@ -47,9 +47,10 @@ func (m *Model) handleScanDone(msg scanDoneMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	m.kept = msg.kept
 	m.result = msg.result
 	if m.result != nil {
-		m.allItems = m.result.Attachments
+		m.hideKept()
 		m.sortItems()
 		m.applyFilter()
 	}
@@ -88,6 +89,17 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.cursor+1 < len(m.items) {
 			m.cursor++
 		}
+	case key.Matches(msg, DefaultKeyMap.Keep):
+		if len(m.items) > 0 {
+			if err := m.kept.Add(m.items[m.cursor].Path); err != nil {
+				m.notice = "Keep failed: " + err.Error()
+				return m, nil
+			}
+			m.hideKept()
+			m.applyFilter()
+			m.notice = "Kept • hidden from future scans"
+		}
+		return m, nil
 	case key.Matches(msg, DefaultKeyMap.Preview):
 		return m, m.preview()
 	case key.Matches(msg, DefaultKeyMap.Open):
