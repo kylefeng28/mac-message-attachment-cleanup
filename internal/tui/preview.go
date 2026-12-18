@@ -21,8 +21,8 @@ const (
 )
 
 // previewImage returns one inline image without a trailing newline.
-func previewImage(path string, columns, rows int) (string, error) {
-	return renderPreview(path, columns, rows, sipsThumbnail)
+func previewImage(ctx context.Context, path string, columns, rows int) (string, error) {
+	return renderPreview(path, columns, rows, func(src, dst string) error { return sipsThumbnail(ctx, src, dst) })
 }
 
 func renderPreview(path string, columns, rows int, thumbnail func(string, string) error) (string, error) {
@@ -74,12 +74,12 @@ func renderPreview(path string, columns, rows int, thumbnail func(string, string
 	return fmt.Sprintf("\x1b]1337;File=inline=1;width=%d;height=%d;preserveAspectRatio=1:%s\x07", columns, rows, base64.StdEncoding.EncodeToString(data)), nil
 }
 
-func sipsThumbnail(src, dst string) error {
+func sipsThumbnail(parent context.Context, src, dst string) error {
 	const sips = "/usr/bin/sips"
 	if _, err := os.Stat(sips); err != nil {
 		return errors.ErrUnsupported
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
 	err := exec.CommandContext(ctx, sips, "-Z", fmt.Sprint(previewPixels), "-s", "format", "png", src, "--out", dst).Run()
 	if ctx.Err() != nil {

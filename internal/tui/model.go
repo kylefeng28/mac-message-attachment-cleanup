@@ -40,13 +40,15 @@ var ageFilters = []AgeFilter{
 }
 
 type Model struct {
-	kept     *keep.Store
-	hidden   int
-	notice   string
-	pendingG bool
-	view     View
-	width    int
-	height   int
+	previewEnabled bool
+	preview        previewState
+	kept           *keep.Store
+	hidden         int
+	notice         string
+	pendingG       bool
+	view           View
+	width          int
+	height         int
 
 	// Scanning state
 	scanning bool
@@ -78,12 +80,13 @@ func NewModel() *Model {
 	s.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
 
 	return &Model{
-		view:     ViewMain,
-		scanning: true,
-		spinner:  s,
-		help:     help.New(),
-		scanner:  scanner.New("", ""), // Use default macOS paths
-		cursor:   0,
+		previewEnabled: directITerm(),
+		view:           ViewMain,
+		scanning:       true,
+		spinner:        s,
+		help:           help.New(),
+		scanner:        scanner.New("", ""), // Use default macOS paths
+		cursor:         0,
 	}
 }
 

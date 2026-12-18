@@ -13,13 +13,14 @@ import (
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		return m.handleKey(msg)
+		_, cmd := m.handleKey(msg)
+		return m, tea.Batch(cmd, m.syncPreview())
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
 		m.help.SetWidth(msg.Width)
 		m.ensureVisible()
-		return m, nil
+		return m, m.syncPreview()
 	case spinner.TickMsg:
 		if m.scanning {
 			var cmd tea.Cmd
@@ -28,10 +29,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case previewDone:
-		if msg.err != nil {
-			m.notice = "Cannot preview this file • select a readable image"
+		if msg.id != m.preview.id || m.preview.target.path == "" {
+			return m, nil
 		}
-		return m, nil
+		if msg.err != nil {
+			m.preview.status = "Preview unavailable"
+			return m, nil
+		}
+		m.preview.status = "Preview"
+		return m, m.preview.paint(msg.image)
 	case scanDoneMsg:
 		return m.handleScanDone(msg)
 	}
@@ -54,8 +60,7 @@ func (m *Model) handleScanDone(msg scanDoneMsg) (tea.Model, tea.Cmd) {
 		m.sortItems()
 		m.applyFilter()
 	}
-
-	return m, nil
+	return m, m.syncPreview()
 }
 
 // handleKey processes key press events
@@ -71,6 +76,9 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	switch {
 	case key.Matches(msg, DefaultKeyMap.Quit):
+		if m.preview.cancel != nil {
+			m.preview.cancel()
+		}
 		return m, tea.Quit
 	case key.Matches(msg, DefaultKeyMap.Help):
 		m.showHelp = !m.showHelp
@@ -105,7 +113,15 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case key.Matches(msg, DefaultKeyMap.Preview):
-		return m, m.preview()
+		if !directITerm() {
+			m.notice = "Preview requires a direct iTerm2 session"
+		} else {
+			m.previewEnabled = !m.previewEnabled
+			if m.previewEnabled && m.currentPane().path == "" {
+				m.notice = "Preview needs a selection and at least 60 × 16 cells"
+			}
+		}
+		return m, nil
 	case key.Matches(msg, DefaultKeyMap.Open):
 		return m, m.openInFinder()
 	case key.Matches(msg, DefaultKeyMap.Filter):

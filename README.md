@@ -9,7 +9,7 @@ Inspired by:
 
 Use `j`/`k` to move, `Ctrl-f`/`Ctrl-b` to page forward/backward, `gg`/`G` to jump to the first/last filtered attachment, and `?` for help.
 
-In a direct iTerm2 session, press `p` to preview a local image and Enter to return. macOS `sips` creates a temporary thumbnail.
+In a direct iTerm2 session, the right pane previews the selection automatically at 60 × 16 cells or larger. Press `p` to toggle it. macOS `sips` creates a temporary thumbnail.
 
 Press `K` (Shift+k) to keep the selected attachment. It disappears immediately and stays hidden on later scans. Summary totals include kept items. The app never deletes attachments.
 

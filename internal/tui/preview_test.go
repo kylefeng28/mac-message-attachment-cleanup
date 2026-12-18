@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"errors"
 	"image"
@@ -44,10 +45,10 @@ func TestPreviewImage(t *testing.T) {
 }
 
 func TestPreviewImageUnsupported(t *testing.T) {
-	if got, err := previewImage("movie.mov", 10, 10); got != "" || !errors.Is(err, errors.ErrUnsupported) {
+	if got, err := previewImage(context.Background(), "movie.mov", 10, 10); got != "" || !errors.Is(err, errors.ErrUnsupported) {
 		t.Fatalf("%q, %v", got, err)
 	}
-	if got, err := previewImage("image.png", 0, 10); got != "" || err == nil {
+	if got, err := previewImage(context.Background(), "image.png", 0, 10); got != "" || err == nil {
 		t.Fatal("accepted zero width")
 	}
 }
@@ -64,7 +65,7 @@ func TestMacThumbnail(t *testing.T) {
 	if err := os.WriteFile(path, b.Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := previewImage(path, 40, 12); err != nil {
+	if _, err := previewImage(context.Background(), path, 40, 12); err != nil {
 		t.Fatal(err)
 	}
 }

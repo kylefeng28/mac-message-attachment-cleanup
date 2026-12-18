@@ -1,60 +1,109 @@
 package tui
 
 import (
-	"io"
+	"context"
+	"fmt"
 	"os"
+	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 )
 
-type previewDone struct{ err error }
-
-func (m *Model) preview() tea.Cmd {
-	if len(m.items) == 0 {
-		return nil
-	}
-	if !m.items[m.cursor].ExistsOnDisk {
-		m.notice = "Preview unavailable • file missing"
-		return nil
-	}
-	if os.Getenv("TERM_PROGRAM") != "iTerm.app" || os.Getenv("TMUX") != "" || os.Getenv("STY") != "" {
-		m.notice = "Preview requires a direct iTerm2 session"
-		return nil
-	}
-	p := &imageDisplay{path: m.items[m.cursor].Path, columns: max(1, m.width-1), rows: max(1, m.height-3)}
-	return tea.Exec(p, func(err error) tea.Msg { return previewDone{err} })
+type pane struct {
+	path                string
+	column, width, rows int
 }
 
-// Bubble Tea releases the terminal so its text renderer won't strip the OSC.
-type imageDisplay struct {
-	path          string
-	columns, rows int
-	in            io.Reader
-	out           io.Writer
+type previewState struct {
+	target pane
+	ctx    context.Context
+	cancel context.CancelFunc
+	id     int
+	status string
 }
 
-func (p *imageDisplay) SetStdin(r io.Reader)  { p.in = r }
-func (p *imageDisplay) SetStdout(w io.Writer) { p.out = w }
-func (p *imageDisplay) SetStderr(io.Writer)   {}
-func (p *imageDisplay) Run() error {
-	img, err := previewImage(p.path, p.columns, p.rows)
-	if err != nil {
-		return err
-	}
-	return p.show(img)
+type previewDone struct {
+	id    int
+	image string
+	err   error
 }
-func (p *imageDisplay) show(img string) error {
-	defer io.WriteString(p.out, "\x1b[?1049l")
-	if _, err := io.WriteString(p.out, "\x1b[?1049h\x1b[2J\x1b[HPress Enter to return\r\n"+img); err != nil {
-		return err
+
+func directITerm() bool {
+	return os.Getenv("TERM_PROGRAM") == "iTerm.app" && os.Getenv("TMUX") == "" && os.Getenv("STY") == ""
+}
+
+func (m *Model) currentPane() pane {
+	if !m.previewEnabled || m.showHelp || len(m.items) == 0 || m.width < 60 || m.height < 16 {
+		return pane{}
 	}
-	var b [1]byte
-	for {
-		if _, err := io.ReadFull(p.in, b[:]); err != nil {
-			return err
-		}
-		if b[0] == '\n' || b[0] == '\r' {
+	left := min(80, max(32, m.width*55/100))
+	return pane{m.items[m.cursor].Path, left + 3, m.width - left - 3, m.visibleRows()}
+}
+
+// The list header occupies row 5. Keep the image inside the blank cells to
+// the right of the divider, preserving Bubble Tea's own cursor position.
+const firstListRow = 6
+
+func (p pane) draw(image string) string {
+	var b strings.Builder
+	b.WriteString("\x1b7")
+	for i := 0; i < p.rows; i++ {
+		fmt.Fprintf(&b, "\x1b[%d;%dH\x1b[K", firstListRow+i, p.column)
+	}
+	if image != "" {
+		fmt.Fprintf(&b, "\x1b[%d;%dH%s", firstListRow, p.column, image)
+	}
+	b.WriteString("\x1b8")
+	return b.String()
+}
+
+func (m *Model) syncPreview() tea.Cmd {
+	target := m.currentPane()
+	prev := m.preview.target
+	if target == prev {
+		return nil
+	}
+	if m.preview.cancel != nil {
+		m.preview.cancel()
+	}
+	m.preview = previewState{target: target, id: m.preview.id + 1}
+	if target.path == "" {
+		return tea.ClearScreen
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	m.preview.ctx = ctx
+	m.preview.cancel = cancel
+	m.preview.status = "Loading…"
+	id := m.preview.id
+	load := func() tea.Msg {
+		select {
+		case <-ctx.Done():
 			return nil
+		case <-time.After(100 * time.Millisecond):
 		}
+		img, err := previewImage(ctx, target.path, target.width, target.rows)
+		return previewDone{id, img, err}
 	}
+	if prev.column != target.column || prev.rows != target.rows {
+		return tea.Sequence(tea.ClearScreen, load)
+	}
+	return tea.Sequence(m.preview.paint(""), load)
+}
+
+// Bubble Tea stringifies RawMsg on delivery. A key can cancel the preview
+// between the thumbnail finishing and the terminal receiving that message.
+type paneOutput struct {
+	ctx  context.Context
+	data string
+}
+
+func (o paneOutput) String() string {
+	if o.ctx.Err() != nil {
+		return ""
+	}
+	return o.data
+}
+func (s previewState) paint(image string) tea.Cmd {
+	return tea.Raw(paneOutput{s.ctx, s.target.draw(image)})
 }

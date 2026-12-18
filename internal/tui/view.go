@@ -58,7 +58,7 @@ func (m *Model) View() tea.View {
 		}
 	}
 
-	return tea.View{Content: content}
+	return tea.View{Content: lipgloss.NewStyle().MaxWidth(m.width).Render(content), AltScreen: true}
 }
 
 // viewMain renders the primary screen
@@ -88,7 +88,15 @@ func (m *Model) viewMain() string {
 			s.WriteString(statusStyle.Render("No matching attachments."))
 		} else {
 			// Column header
-			s.WriteString(m.viewListHeader())
+			panel := m.currentPane()
+			line := func(text string) string {
+				if panel.path == "" {
+					return text
+				}
+				left := panel.column - 3
+				return lipgloss.NewStyle().MaxWidth(left).Render(text) + strings.Repeat(" ", max(0, left-lipgloss.Width(text))) + "│ "
+			}
+			s.WriteString(line(m.viewListHeader()) + m.preview.status)
 			s.WriteString("\n")
 
 			// Render visible rows
@@ -98,8 +106,16 @@ func (m *Model) viewMain() string {
 				end = len(m.items)
 			}
 
-			for i := m.scrollOff; i < end; i++ {
-				s.WriteString(m.viewRow(i))
+			limit := end
+			if panel.path != "" {
+				limit = m.scrollOff + visibleRows
+			}
+			for i := m.scrollOff; i < limit; i++ {
+				row := ""
+				if i < end {
+					row = m.viewRow(i)
+				}
+				s.WriteString(line(row))
 				s.WriteString("\n")
 			}
 
@@ -160,6 +176,9 @@ func (m *Model) viewStats() string {
 
 // viewListHeader renders the column header for the attachment list
 func (m *Model) viewListHeader() string {
+	if p := m.currentPane(); p.path != "" && p.column < 45 {
+		return headerStyle.Render(fmt.Sprintf("  %-*s %8s", p.column-15, "Filename", "Size"))
+	}
 	return headerStyle.Render(
 		fmt.Sprintf("  %-30s %8s  %-20s  %s", "Filename", "Size", "Contact", "Date"),
 	)
@@ -204,6 +223,11 @@ func (m *Model) viewRow(index int) string {
 
 	line := fmt.Sprintf("%s%-30s %8s  %-20s  %s", cursor, name, sizeStr, contact, dateStr)
 
+	if p := m.currentPane(); p.path != "" && p.column < 45 {
+		w := p.column - 15
+		name := lipgloss.NewStyle().MaxWidth(w).Render(att.Filename)
+		line = fmt.Sprintf("%s%s%s %8s", cursor, name, strings.Repeat(" ", max(0, w-lipgloss.Width(name))), sizeStr)
+	}
 	// Apply style based on state
 	switch {
 	case index == m.cursor && !att.ExistsOnDisk:
@@ -231,7 +255,7 @@ func (m *Model) viewHelp() string {
 	s.WriteString("  gg / G   Jump to first / last attachment\n")
 	s.WriteString("  f        Cycle age filter (none → 30d → 90d → 6mo → 1y → 2y → 3y)\n")
 	s.WriteString("  K        Keep and hide from future scans\n")
-	s.WriteString("  p        Preview image in iTerm2 (Enter to return)\n")
+	s.WriteString("  p        Toggle automatic iTerm2 preview pane\n")
 	s.WriteString("  o        Open containing folder in Finder\n")
 	s.WriteString("  ?        Toggle help\n")
 	s.WriteString("  q        Quit\n")
