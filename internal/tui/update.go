@@ -157,9 +157,6 @@ func (m *Model) openInFinder() tea.Cmd {
 		return nil
 	}
 	att := m.items[m.cursor]
-	if !att.ExistsOnDisk {
-		return nil
-	}
 	dir := filepath.Dir(att.Path)
 	return func() tea.Msg {
 		// "open" on macOS opens the folder in Finder

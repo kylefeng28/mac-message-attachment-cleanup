@@ -29,11 +29,6 @@ var (
 			Foreground(lipgloss.Color("170")).
 			Bold(true)
 
-	// Style for items not on disk (referenced in DB but file missing)
-	missingStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("241")).
-			Strikethrough(true)
-
 	// Style for the column header
 	headerStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("63")).
@@ -201,10 +196,7 @@ func (m *Model) viewRow(index int) string {
 	}
 
 	// Format size
-	sizeStr := "—"
-	if att.ExistsOnDisk {
-		sizeStr = formatBytes(att.Size)
-	}
+	sizeStr := formatBytes(att.Size)
 
 	// Format contact (truncate to 18 chars)
 	contact := att.ChatIdentifier
@@ -228,17 +220,11 @@ func (m *Model) viewRow(index int) string {
 		name := lipgloss.NewStyle().MaxWidth(w).Render(att.Filename)
 		line = fmt.Sprintf("%s%s%s %8s", cursor, name, strings.Repeat(" ", max(0, w-lipgloss.Width(name))), sizeStr)
 	}
-	// Apply style based on state
-	switch {
-	case index == m.cursor && !att.ExistsOnDisk:
-		return selectedStyle.Render(line) // selected + missing: bold it (strikethrough conflicts)
-	case index == m.cursor:
+	if index == m.cursor {
 		return selectedStyle.Render(line)
-	case !att.ExistsOnDisk:
-		return missingStyle.Render(line)
-	default:
-		return line
 	}
+	return line
+
 }
 
 // viewHelp renders the full help screen

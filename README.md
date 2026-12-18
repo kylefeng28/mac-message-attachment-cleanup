@@ -1,6 +1,6 @@
 ## macOS Messages App Attachments Cleanup
 
-Interactive TUI to clean up attachments from Messages App history.
+Interactive TUI to review Messages attachments on disk. Only local media files appear. `chat.db` supplies contact and date information when available.
 
 Inspired by:
 - [2ykwang/mac-cleanup-go](https://github.com/2ykwang/mac-cleanup-go) (macOS TUI cleaner)

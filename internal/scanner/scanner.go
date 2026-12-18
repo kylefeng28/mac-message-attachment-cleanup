@@ -25,16 +25,15 @@ type Attachment struct {
 	// Conversation metadata (from chat.db, may be empty if not found)
 	ChatIdentifier string    // Contact phone/email or group ID (e.g. "+15551234567")
 	MessageDate    time.Time // When the message containing this attachment was sent
-	ExistsOnDisk   bool      // Whether the file actually exists at Path
 }
 
 // ScanResult holds the outcome of a full scan operation.
 type ScanResult struct {
 	Attachments []Attachment
-	TotalSize   int64  // Sum of all attachment sizes on disk
-	TotalCount  int    // Number of attachments found on disk
-	DBCount     int    // Number of attachment records in chat.db
-	Error       error  // Non-fatal error encountered during scan (e.g. DB inaccessible)
+	TotalSize   int64 // Sum of all attachment sizes on disk
+	TotalCount  int   // Number of attachments found on disk
+	DBCount     int   // On-disk files matched to chat.db
+	Error       error // Non-fatal error encountered during scan (e.g. DB inaccessible)
 }
 
 // mediaExtensions defines the file extensions we consider as media attachments.
@@ -117,49 +116,26 @@ func (s *Scanner) Scan() (*ScanResult, error) {
 		dbByPath[normalizedPath] = rec
 	}
 
-	result.DBCount = len(dbRecords)
-
 	// For each file found on disk, try to find its DB metadata
 	for _, diskFile := range diskFiles {
 		att := Attachment{
-			Path:        diskFile.path,
-			Filename:    filepath.Base(diskFile.path),
-			Size:        diskFile.size,
-			ModTime:     diskFile.modTime,
-			ExistsOnDisk: true,
+			Path:     diskFile.path,
+			Filename: filepath.Base(diskFile.path),
+			Size:     diskFile.size,
+			ModTime:  diskFile.modTime,
 		}
 
 		// Try to match by full path
 		if rec, ok := dbByPath[diskFile.path]; ok {
 			att.ChatIdentifier = rec.ChatIdentifier
 			att.MessageDate = rec.MessageDate
-			// Mark this DB record as matched so we don't duplicate it
-			delete(dbByPath, diskFile.path)
+			result.DBCount++
+
 		}
 
 		result.Attachments = append(result.Attachments, att)
 		result.TotalSize += diskFile.size
 		result.TotalCount++
-	}
-
-	// Remaining DB records are attachments referenced in chat.db but missing on disk
-	// (previously deleted, not downloaded, or iCloud-only)
-	for path, rec := range dbByPath {
-		// Only include media-type attachments that would match our extensions filter
-		ext := strings.ToLower(filepath.Ext(path))
-		if !mediaExtensions[ext] {
-			continue
-		}
-
-		att := Attachment{
-			Path:           path,
-			Filename:       filepath.Base(path),
-			Size:           0, // Not on disk
-			ChatIdentifier: rec.ChatIdentifier,
-			MessageDate:    rec.MessageDate,
-			ExistsOnDisk:   false,
-		}
-		result.Attachments = append(result.Attachments, att)
 	}
 
 	return result, nil
@@ -207,7 +183,7 @@ func (s *Scanner) scanFilesystem() ([]diskFile, error) {
 
 		// Get file info for size and mod time
 		fi, err := d.Info()
-		if err != nil {
+		if err != nil || !fi.Mode().IsRegular() {
 			return nil
 		}
 
@@ -232,8 +208,9 @@ type dbAttachmentRecord struct {
 
 // queryDatabase opens chat.db (read-only) and queries for attachment metadata.
 // Uses the same JOIN pattern as the rmtbb reference script:
-//   message -> chat_message_join -> chat (for contact)
-//   message -> message_attachment_join -> attachment (for file path)
+//
+//	message -> chat_message_join -> chat (for contact)
+//	message -> message_attachment_join -> attachment (for file path)
 //
 // Apple stores message.date as nanoseconds since 2001-01-01 (Cocoa epoch).
 func (s *Scanner) queryDatabase() ([]dbAttachmentRecord, error) {
