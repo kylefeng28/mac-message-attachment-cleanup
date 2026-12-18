@@ -40,6 +40,7 @@ var ageFilters = []AgeFilter{
 }
 
 type Model struct {
+	prefetch       prefetchState
 	frames         *frameCache
 	previewEnabled bool
 	preview        previewState

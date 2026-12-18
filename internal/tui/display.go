@@ -60,6 +60,10 @@ func (p pane) draw(image string) string {
 
 func (m *Model) syncPreview() tea.Cmd {
 	target := m.currentPane()
+	return tea.Batch(m.syncPrefetch(target), m.syncSelection(target))
+}
+
+func (m *Model) syncSelection(target pane) tea.Cmd {
 	prev := m.preview.target
 	if target == prev {
 		return nil

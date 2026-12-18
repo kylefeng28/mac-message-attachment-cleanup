@@ -22,6 +22,8 @@ Review local Messages attachments, largest first. The app uses `chat.db` for con
 | `o` | Open the containing folder in Finder |
 | `?` / `q` | Help / quit |
 
+**Video cache** — With previews enabled, the app prepares first frames for the visible page and the next two pages, one video at a time. Private PNGs persist in `~/Library/Caches/mac-message-attachments-cleanup/frames-v1/`. The next successful scan removes frames for missing or changed videos. Press `p` to stop prefetching.
+
 **Undo Keep** by closing the app and removing the exact path from the JSON array in `~/Library/Application Support/mac-message-attachments-cleanup/keep.json`. Kept files count toward disk totals. Moving a file changes its path.
 
 ## Inspiration

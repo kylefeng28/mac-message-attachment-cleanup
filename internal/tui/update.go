@@ -80,6 +80,9 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	switch {
 	case key.Matches(msg, DefaultKeyMap.Quit):
+		if m.prefetch.cancel != nil {
+			m.prefetch.cancel()
+		}
 		if m.preview.cancel != nil {
 			m.preview.cancel()
 		}
