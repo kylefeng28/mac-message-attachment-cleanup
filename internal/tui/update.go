@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"os/exec"
 	"path/filepath"
 
@@ -34,6 +35,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if msg.err != nil {
 			m.preview.status = "Preview unavailable"
+			if errors.Is(msg.err, exec.ErrNotFound) {
+				m.preview.status = "Install FFmpeg for video"
+			}
 			return m, nil
 		}
 		m.preview.status = "Preview"

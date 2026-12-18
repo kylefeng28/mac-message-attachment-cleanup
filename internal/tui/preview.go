@@ -22,17 +22,20 @@ const (
 
 // previewImage returns one inline image without a trailing newline.
 func previewImage(ctx context.Context, path string, columns, rows int) (string, error) {
-	return renderPreview(path, columns, rows, func(src, dst string) error { return sipsThumbnail(ctx, src, dst) })
+	makeThumbnail := sipsThumbnail
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".mov", ".mp4", ".m4v", ".3gp":
+		makeThumbnail = videoThumbnail
+	case ".jpg", ".jpeg", ".png", ".gif", ".heic", ".heif", ".webp":
+	default:
+		return "", errors.ErrUnsupported
+	}
+	return renderPreview(path, columns, rows, func(src, dst string) error { return makeThumbnail(ctx, src, dst) })
 }
 
 func renderPreview(path string, columns, rows int, thumbnail func(string, string) error) (string, error) {
 	if columns < 1 || rows < 1 {
 		return "", errors.New("invalid preview size")
-	}
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".jpg", ".jpeg", ".png", ".gif", ".heic", ".heif", ".webp":
-	default:
-		return "", fmt.Errorf("image preview: %w", errors.ErrUnsupported)
 	}
 	src, err := filepath.Abs(path)
 	if err != nil {
@@ -87,6 +90,22 @@ func sipsThumbnail(parent context.Context, src, dst string) error {
 	}
 	if err != nil {
 		return fmt.Errorf("sips thumbnail: %w", err)
+	}
+	return nil
+}
+
+func videoThumbnail(parent context.Context, src, dst string) error {
+	ctx, cancel := context.WithTimeout(parent, 8*time.Second)
+	defer cancel()
+	// Only read local QuickTime-family containers, never playlists or remote URLs.
+	scale := fmt.Sprintf("scale=w=min(%d\\,iw):h=min(%d\\,ih):force_original_aspect_ratio=decrease", previewPixels, previewPixels)
+	cmd := exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-i", src,
+		"-map", "0:V:0", "-frames:v", "1", "-vf", scale, "-f", "image2", "-update", "1", dst)
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fmt.Errorf("extract video frame: %w", err)
 	}
 	return nil
 }
