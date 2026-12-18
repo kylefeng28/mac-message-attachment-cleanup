@@ -82,7 +82,7 @@ func (m *Model) syncPreview() tea.Cmd {
 			return nil
 		case <-time.After(100 * time.Millisecond):
 		}
-		img, err := previewImage(ctx, target.path, target.width, target.rows)
+		img, err := m.frames.previewImage(ctx, target.path, target.width, target.rows)
 		return previewDone{id, img, err}
 	}
 	if prev.column != target.column || prev.rows != target.rows {

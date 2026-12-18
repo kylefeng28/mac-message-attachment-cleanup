@@ -21,60 +21,78 @@ const (
 )
 
 // previewImage returns one inline image without a trailing newline.
-func previewImage(ctx context.Context, path string, columns, rows int) (string, error) {
-	makeThumbnail := sipsThumbnail
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".mov", ".mp4", ".m4v", ".3gp":
-		makeThumbnail = videoThumbnail
-	case ".jpg", ".jpeg", ".png", ".gif", ".heic", ".heif", ".webp":
-	default:
-		return "", errors.ErrUnsupported
-	}
-	return renderPreview(path, columns, rows, func(src, dst string) error { return makeThumbnail(ctx, src, dst) })
-}
-
-func renderPreview(path string, columns, rows int, thumbnail func(string, string) error) (string, error) {
+func (c *frameCache) previewImage(ctx context.Context, path string, columns, rows int) (string, error) {
 	if columns < 1 || rows < 1 {
 		return "", errors.New("invalid preview size")
 	}
-	src, err := filepath.Abs(path)
+	if isVideo(path) {
+		data, err := c.frame(ctx, path)
+		if err != nil {
+			return "", err
+		}
+		return inlineImage(data, columns, rows), nil
+	}
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".jpg", ".jpeg", ".png", ".gif", ".heic", ".heif", ".webp":
+		return renderPreview(path, columns, rows, func(src, dst string) error { return sipsThumbnail(ctx, src, dst) })
+	default:
+		return "", errors.ErrUnsupported
+	}
+}
+
+func renderPreview(path string, columns, rows int, thumbnail func(string, string) error) (string, error) {
+	data, err := makePNG(path, thumbnail)
 	if err != nil {
 		return "", err
+	}
+	return inlineImage(data, columns, rows), nil
+}
+
+func makePNG(path string, thumbnail func(string, string) error) ([]byte, error) {
+	src, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
 	}
 	info, err := os.Lstat(src)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return "", errors.ErrUnsupported
+		return nil, errors.ErrUnsupported
 	}
 
 	dir, err := os.MkdirTemp("", "message-preview-*")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer os.RemoveAll(dir)
 	dst := filepath.Join(dir, "thumbnail.png")
 	if err := thumbnail(src, dst); err != nil {
-		return "", err
+		return nil, err
 	}
+	return readThumbnail(dst)
+}
+func readThumbnail(dst string) ([]byte, error) {
 	f, err := os.Open(dst)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, previewBytes+1))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if len(data) > previewBytes {
-		return "", errors.New("thumbnail too large")
+		return nil, errors.New("thumbnail too large")
 	}
 	cfg, err := png.DecodeConfig(bytes.NewReader(data))
 	if err != nil || cfg.Width > previewPixels || cfg.Height > previewPixels {
-		return "", errors.New("invalid thumbnail")
+		return nil, errors.New("invalid thumbnail")
 	}
-	return fmt.Sprintf("\x1b]1337;File=inline=1;width=%d;height=%d;preserveAspectRatio=1:%s\x07", columns, rows, base64.StdEncoding.EncodeToString(data)), nil
+	return data, nil
+}
+func inlineImage(data []byte, columns, rows int) string {
+	return fmt.Sprintf("\x1b]1337;File=inline=1;width=%d;height=%d;preserveAspectRatio=1:%s\x07", columns, rows, base64.StdEncoding.EncodeToString(data))
 }
 
 func sipsThumbnail(parent context.Context, src, dst string) error {

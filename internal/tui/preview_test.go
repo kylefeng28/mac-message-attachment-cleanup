@@ -47,10 +47,10 @@ func TestPreviewImage(t *testing.T) {
 }
 
 func TestPreviewImageUnsupported(t *testing.T) {
-	if got, err := previewImage(context.Background(), "sound.mp3", 10, 10); got != "" || !errors.Is(err, errors.ErrUnsupported) {
+	if got, err := newFrameCache().previewImage(context.Background(), "sound.mp3", 10, 10); got != "" || !errors.Is(err, errors.ErrUnsupported) {
 		t.Fatalf("%q, %v", got, err)
 	}
-	if got, err := previewImage(context.Background(), "image.png", 0, 10); got != "" || err == nil {
+	if got, err := newFrameCache().previewImage(context.Background(), "image.png", 0, 10); got != "" || err == nil {
 		t.Fatal("accepted zero width")
 	}
 }
@@ -67,7 +67,7 @@ func TestMacThumbnail(t *testing.T) {
 	if err := os.WriteFile(path, b.Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := previewImage(context.Background(), path, 40, 12); err != nil {
+	if _, err := newFrameCache().previewImage(context.Background(), path, 40, 12); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -81,7 +81,9 @@ func TestFirstVideoFrame(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	got, err := previewImage(context.Background(), path, 40, 12)
+	cache := newFrameCache()
+	cache.dir = t.TempDir()
+	got, err := cache.previewImage(context.Background(), path, 40, 12)
 	if err != nil {
 		t.Fatal(err)
 	}

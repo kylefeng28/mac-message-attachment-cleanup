@@ -40,6 +40,7 @@ var ageFilters = []AgeFilter{
 }
 
 type Model struct {
+	frames         *frameCache
 	previewEnabled bool
 	preview        previewState
 	kept           *keep.Store
@@ -80,6 +81,7 @@ func NewModel() *Model {
 	s.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
 
 	return &Model{
+		frames:         newFrameCache(),
 		previewEnabled: directITerm(),
 		view:           ViewMain,
 		scanning:       true,
@@ -104,13 +106,16 @@ type scanDoneMsg struct {
 
 // startScan returns a Cmd that runs the scanner in the background
 func (m *Model) startScan() tea.Cmd {
-	sc := m.scanner
+	sc, frames := m.scanner, m.frames
 	return func() tea.Msg {
 		store, err := keep.Open()
 		if err != nil {
 			return scanDoneMsg{err: fmt.Errorf("loading keep list: %w", err)}
 		}
 		result, err := sc.Scan()
+		if err == nil {
+			frames.prune(result.Attachments)
+		}
 		return scanDoneMsg{kept: store, result: result, err: err}
 	}
 }
